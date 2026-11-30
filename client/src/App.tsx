@@ -14,6 +14,7 @@ import { RecommendationList } from "./components/RecommendationList";
 import { RestaurantPanel } from "./components/RestaurantPanel";
 import { SpotifyUnavailableNotice } from "./components/SpotifyUnavailableNotice";
 import { LocationError, getCurrentLocation } from "./geolocation";
+import { loadFavoriteRecommendations, saveFavoriteRecommendations } from "./favoritesStorage";
 import { loadSelectedMood, saveSelectedMood } from "./moodStorage";
 import { useRestaurantSearch, type RestaurantWhere } from "./useRestaurantSearch";
 
@@ -60,6 +61,7 @@ export function App() {
   const [selectedMood, setSelectedMood] = useState<Mood | null>(loadSelectedMood);
   const [request, setRequest] = useState<RequestState>({ status: "idle" });
   const [showValidation, setShowValidation] = useState(false);
+  const [favorites, setFavorites] = useState<FoodRecommendation[]>(loadFavoriteRecommendations);
 
   const [restaurantSource, setRestaurantSource] = useState<RestaurantSource>("google");
   const [city, setCity] = useState(DEFAULT_CITY_INPUT);
@@ -69,6 +71,7 @@ export function App() {
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
   const restaurants = useRestaurantSearch();
+  const favoriteIds = new Set(favorites.map((favorite) => favorite.id));
 
   const controllerRef = useRef<AbortController | null>(null);
   const pickerRef = useRef<HTMLFieldSetElement>(null);
@@ -98,6 +101,14 @@ export function App() {
           : "Something went wrong while loading recommendations. Please try again.";
       setRequest({ status: "error", choice, message });
     }
+  }
+
+  function toggleFavorite(item: FoodRecommendation) {
+    const next = favoriteIds.has(item.id)
+      ? favorites.filter((favorite) => favorite.id !== item.id)
+      : [...favorites, item];
+    setFavorites(next);
+    saveFavoriteRecommendations(next);
   }
 
   function focusPicker() {
@@ -338,6 +349,26 @@ export function App() {
 
           {request.status === "success" && (
             <>
+              {favorites.length > 0 && (
+                <section className="favorites-section" aria-labelledby="favorites-title">
+                  <h3 id="favorites-title">Saved favorites</h3>
+                  <ul className="favorites-list">
+                    {favorites.map((favorite) => (
+                      <li key={favorite.id}>
+                        <span>{favorite.name}</span>
+                        <button
+                          type="button"
+                          className="button-text"
+                          aria-label={`Remove ${favorite.name} from favorites`}
+                          onClick={() => toggleFavorite(favorite)}
+                        >
+                          Remove
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
               <form className="where-form" onSubmit={handleCitySubmit}>
                 <fieldset className="source-choice">
                   <legend className="city-label">Restaurant results from</legend>
@@ -417,6 +448,8 @@ export function App() {
 
               <RecommendationList
                 items={request.result.recommendations}
+                favoriteIds={favoriteIds}
+                onToggleFavorite={toggleFavorite}
                 activeId={
                   restaurantState.status === "idle"
                     ? undefined

@@ -116,6 +116,38 @@ describe("App", () => {
     expect(screen.getByText("Mood chosen manually")).toBeInTheDocument();
   });
 
+  it("saves and restores favorite recommendations", async () => {
+    mockSuccessfulFetch();
+    const user = userEvent.setup();
+    const firstRender = render(<App />);
+
+    await user.click(screen.getByRole("radio", { name: "Calm" }));
+    await user.click(getButton());
+    await screen.findByRole("heading", { name: /feeling calm/i });
+    await user.click(screen.getByRole("button", { name: "Save calm food 1 as favorites" }));
+
+    expect(screen.getByRole("region", { name: "Saved favorites" })).toHaveTextContent(
+      "calm food 1",
+    );
+    expect(localStorage.getItem("tastesync:favorites")).toContain("calm-food-1");
+
+    firstRender.unmount();
+    render(<App />);
+    await user.click(screen.getByRole("radio", { name: "Calm" }));
+    await user.click(getButton());
+    await screen.findByRole("heading", { name: /feeling calm/i });
+    expect(screen.getByRole("region", { name: "Saved favorites" })).toHaveTextContent(
+      "calm food 1",
+    );
+
+    await user.click(
+      within(screen.getByRole("region", { name: "Saved favorites" })).getByRole("button", {
+        name: "Remove calm food 1 from favorites",
+      }),
+    );
+    expect(screen.queryByRole("region", { name: "Saved favorites" })).not.toBeInTheDocument();
+  });
+
   it("supports choosing a mood with the keyboard", async () => {
     mockSuccessfulFetch();
     const user = userEvent.setup();

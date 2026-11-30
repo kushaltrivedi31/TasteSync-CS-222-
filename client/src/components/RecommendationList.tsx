@@ -4,14 +4,18 @@ interface RecommendationListProps {
   items: FoodRecommendation[];
   /** Id of the recommendation whose restaurants are currently shown. */
   activeId?: string;
+  favoriteIds: ReadonlySet<string>;
   restaurantPanelId: string;
+  onToggleFavorite: (item: FoodRecommendation) => void;
   onFindRestaurants: (item: FoodRecommendation) => void;
 }
 
 export function RecommendationList({
   items,
   activeId,
+  favoriteIds,
   restaurantPanelId,
+  onToggleFavorite,
   onFindRestaurants,
 }: RecommendationListProps) {
   return (
@@ -27,6 +31,17 @@ export function RecommendationList({
           </span>
           <h3 className="recommendation-name">{item.name}</h3>
           <p className="recommendation-explanation">{item.explanation}</p>
+          <button
+            type="button"
+            className="button button-secondary button-small"
+            aria-label={`${favoriteIds.has(item.id) ? "Remove" : "Save"} ${item.name} ${
+              favoriteIds.has(item.id) ? "from" : "as"
+            } favorites`}
+            aria-pressed={favoriteIds.has(item.id)}
+            onClick={() => onToggleFavorite(item)}
+          >
+            {favoriteIds.has(item.id) ? "Remove favorite" : "Save favorite"}
+          </button>
           <button
             type="button"
             className="button button-secondary button-small"
