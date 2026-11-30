@@ -43,7 +43,9 @@ function placesResult(query: PlacesQuery, names: string[]): PlaceSearchResponse 
       id: `${name}-${index}`,
       name,
       address: `${index + 1} Main St, Somewhere, USA`,
-      location: { lat: 41.88 + index / 100, lng: -87.63 },
+      location: query.lat
+        ? { lat: index === 0 ? 40.3 : 40.12, lng: -88.2434 }
+        : { lat: 41.88 + index / 100, lng: -87.63 },
       googleMapsUri: `https://maps.google.com/?cid=${index + 1}`,
     })),
   };
@@ -184,12 +186,12 @@ describe("Google restaurant search", () => {
       success({ coords: { latitude: 40.1164, longitude: -88.2434 } } as GeolocationPosition),
     );
     const { placesQueries } = mockApi(async (query) =>
-      json(placesResult(query, ["Near Me Ramen"])),
+      json(placesResult(query, ["Far Ramen", "Nearby Ramen"])),
     );
     const user = await showCalm();
 
     await user.click(screen.getByRole("button", { name: "Find restaurants for Ramen" }));
-    await within(panel()).findByText("Near Me Ramen");
+    await within(panel()).findByText("Far Ramen");
     await user.click(screen.getByRole("button", { name: "Use my location" }));
 
     expect(getCurrentPosition).toHaveBeenCalledTimes(1);
@@ -200,6 +202,11 @@ describe("Google restaurant search", () => {
       "Searching near your current location.",
     );
     expect(JSON.stringify({ ...window.localStorage })).not.toContain("40.1164");
+    const nearbyPlaces = within(panel()).getAllByRole("listitem");
+    expect(nearbyPlaces[0]).toHaveTextContent("Nearby Ramen");
+    expect(nearbyPlaces[0]).toHaveTextContent("400 m away");
+    expect(nearbyPlaces[1]).toHaveTextContent("Far Ramen");
+    expect(within(panel()).getByText("Sorted by distance from your location.")).toBeInTheDocument();
 
     // Typing a city switches back to city search.
     await user.clear(cityInput());

@@ -592,6 +592,12 @@ button {
   gap: var(--space-3);
 }
 
+.restaurant-sort-note,
+.restaurant-distance {
+  color: var(--color-text-muted);
+  font-size: 0.9375rem;
+}
+
 .restaurant-item {
   display: grid;
   gap: var(--space-1);

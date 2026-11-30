@@ -1,6 +1,7 @@
-import { useRef, useState, type Ref } from "react";
+import { useMemo, useRef, useState, type Ref } from "react";
 import type { PlaceSearchResponse } from "../../../shared/places";
 import { DEMO_AREA, type RestaurantSearchResponse } from "../../../shared/restaurants";
+import { distanceInKilometers, formatDistance, sortPlacesByDistance } from "../restaurantDistance";
 import {
   sameWhere,
   type RestaurantSearchState,
@@ -97,10 +98,29 @@ function DemoResults({ data }: { data: RestaurantSearchResponse }) {
   );
 }
 
-function GoogleResults({ data, foodName }: { data: PlaceSearchResponse; foodName: string }) {
+function GoogleResults({
+  data,
+  foodName,
+  origin,
+}: {
+  data: PlaceSearchResponse;
+  foodName: string;
+  origin?: { lat: number; lng: number };
+}) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const buttonRefs = useRef(new Map<string, HTMLButtonElement>());
-  const selected = data.places.find((place) => place.id === selectedId);
+  const originLatitude = origin?.lat;
+  const originLongitude = origin?.lng;
+  const places = useMemo(
+    () =>
+      originLatitude !== undefined &&
+      originLongitude !== undefined &&
+      data.location.kind === "coordinates"
+        ? sortPlacesByDistance(data.places, { lat: originLatitude, lng: originLongitude })
+        : data.places,
+    [data.location.kind, data.places, originLatitude, originLongitude],
+  );
+  const selected = places.find((place) => place.id === selectedId);
 
   function selectFromMap(placeId: string) {
     setSelectedId(placeId);
@@ -113,12 +133,15 @@ function GoogleResults({ data, foodName }: { data: PlaceSearchResponse; foodName
 
   return (
     <>
-      <RestaurantMap places={data.places} selectedId={selectedId} onSelect={selectFromMap} />
+      <RestaurantMap places={places} selectedId={selectedId} onSelect={selectFromMap} />
       <p className="visually-hidden" aria-live="polite">
         {selected ? `Selected ${selected.name} on the map.` : ""}
       </p>
+      {origin && data.location.kind === "coordinates" && (
+        <p className="restaurant-sort-note">Sorted by distance from your location.</p>
+      )}
       <ol className="restaurant-list place-list">
-        {data.places.map((place, index) => {
+        {places.map((place, index) => {
           const isSelected = place.id === selectedId;
           return (
             <li
@@ -132,6 +155,11 @@ function GoogleResults({ data, foodName }: { data: PlaceSearchResponse; foodName
               </span>
               <p className="restaurant-name">{place.name}</p>
               <p className="restaurant-address">{place.address}</p>
+              {origin && data.location.kind === "coordinates" && (
+                <p className="restaurant-distance">
+                  Approx. {formatDistance(distanceInKilometers(origin, place.location))} away
+                </p>
+              )}
               <div className="place-actions">
                 <a
                   className="place-link"
@@ -183,6 +211,8 @@ export function RestaurantPanel({
   const titleId = `${id}-title`;
   const note = state.status === "loading" ? null : changeNote(where, currentWhere);
   const result = state.status === "success" ? state.result : null;
+  const origin =
+    where.source === "google" && where.area.kind === "coordinates" ? where.area : undefined;
   const count = result
     ? result.source === "demo"
       ? result.data.restaurants.length
@@ -242,6 +272,7 @@ export function RestaurantPanel({
           key={`${result.data.query}|${result.data.cuisine}`}
           data={result.data}
           foodName={recommendation.name}
+          origin={origin}
         />
       )}
 
