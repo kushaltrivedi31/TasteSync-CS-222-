@@ -61,7 +61,9 @@ function getButton() {
 }
 
 function resultCards() {
-  return within(screen.getByRole("list")).getAllByRole("listitem");
+  return within(screen.getByRole("list", { name: "Food recommendations" })).getAllByRole(
+    "listitem",
+  );
 }
 
 describe("App", () => {
@@ -146,6 +148,34 @@ describe("App", () => {
       }),
     );
     expect(screen.queryByRole("region", { name: "Saved favorites" })).not.toBeInTheDocument();
+  });
+
+  it("keeps recent recommendations across reloads and can clear the history", async () => {
+    mockSuccessfulFetch();
+    const user = userEvent.setup();
+    const firstRender = render(<App />);
+
+    await user.click(screen.getByRole("radio", { name: "Calm" }));
+    await user.click(getButton());
+    await screen.findByRole("heading", { name: /feeling calm/i });
+    expect(localStorage.getItem("tastesync:recommendation-history")).toContain("calm-food-1");
+
+    firstRender.unmount();
+    render(<App />);
+    await user.click(screen.getByRole("radio", { name: "Upbeat" }));
+    await user.click(getButton());
+    await screen.findByRole("heading", { name: /feeling upbeat/i });
+
+    await user.click(screen.getByText("Recent recommendations (2)"));
+    expect(screen.getByRole("list", { name: "Recent recommendations" })).toHaveTextContent(
+      /Calm: calm food 1, calm food 2, calm food 3/,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Clear history" }));
+    expect(screen.queryByText("Recent recommendations (2)")).not.toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem("tastesync:recommendation-history") ?? "null")).toEqual(
+      [],
+    );
   });
 
   it("supports choosing a mood with the keyboard", async () => {
