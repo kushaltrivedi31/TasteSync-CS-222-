@@ -2,6 +2,7 @@ import { z } from "zod";
 import rawMappings from "./data/mood-mappings.json" with { type: "json" };
 import {
   MOODS,
+  DIETARY_OPTIONS,
   type FoodRecommendation,
   type Mood,
   type MoodSource,
@@ -19,6 +20,7 @@ const recommendationSchema = z.object({
   name: z.string().trim().min(1, "name must not be empty"),
   explanation: z.string().trim().min(1, "explanation must not be empty"),
   cuisine: z.enum(CUISINE_TAGS),
+  dietaryOptions: z.array(z.enum(DIETARY_OPTIONS)).optional(),
 });
 
 const moodListSchema = z
@@ -73,6 +75,9 @@ export function getRecommendations(
     mood,
     source,
     // Copy so callers can't mutate the shared mapping data.
-    recommendations: mappings[mood].map((item) => ({ ...item })),
+    recommendations: mappings[mood].map((item) => ({
+      ...item,
+      ...(item.dietaryOptions ? { dietaryOptions: [...item.dietaryOptions] } : {}),
+    })),
   };
 }

@@ -16,6 +16,7 @@ function fakeResult(mood: Mood): RecommendationResponse {
       name: `${mood} food ${n}`,
       explanation: `Reason ${n} this fits a ${mood} mood.`,
       cuisine: FAKE_CUISINES[n - 1]!,
+      dietaryOptions: n === 1 ? ["vegetarian", "vegan"] : undefined,
     })),
   };
 }
@@ -176,6 +177,23 @@ describe("App", () => {
     expect(JSON.parse(localStorage.getItem("tastesync:recommendation-history") ?? "null")).toEqual(
       [],
     );
+  });
+
+  it("filters food ideas by available dietary options", async () => {
+    mockSuccessfulFetch();
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(screen.getByRole("radio", { name: "Calm" }));
+    await user.click(getButton());
+    await screen.findByRole("heading", { name: /feeling calm/i });
+    await user.selectOptions(screen.getByRole("combobox", { name: "Food preference" }), "vegan");
+
+    const cards = resultCards();
+    expect(cards).toHaveLength(1);
+    expect(cards[0]).toHaveTextContent("calm food 1");
+    expect(cards[0]).toHaveTextContent("Vegan options");
+    expect(screen.getByText(/not guaranteed menu options or allergy safety/i)).toBeInTheDocument();
   });
 
   it("supports choosing a mood with the keyboard", async () => {
