@@ -19,7 +19,7 @@ export function RecommendationList({
   onFindRestaurants,
 }: RecommendationListProps) {
   return (
-    <ol className="recommendation-list">
+    <ol className="recommendation-list" aria-label="Food recommendations">
       {items.map((item, index) => (
         <li
           key={item.id}
