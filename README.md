@@ -86,6 +86,8 @@ Priya Agrawal, Ayaan Chawla, Kushal Trivedi, and Vidur Jannapureddy
 - Results appear as accessible, numbered cards (name, address, **Open in Google Maps** link) and
   as numbered markers on a Google Map that fits all results. **Show on map** highlights a card's
   marker and pans to it. Selecting a marker highlights the matching card and moves focus to it.
+- When searching near your current location, results and map markers are sorted nearest-first,
+  with each place's approximate straight-line distance shown. City searches keep Google's order.
 - The searched food and location are always shown ("3 places from Google Maps near “Chicago,
   IL”" or "near your current location"). Results never claim a place serves the dish; they say it
   matched a Google search, and to check the menu.
@@ -736,8 +738,7 @@ Things that only a real key can confirm (pending):
   go out of date. Champaign and Urbana are treated as one area, and the city aliases are a fixed
   list (nearby towns such as Savoy aren't recognized).
 - Google search is **not verified live** (see above). It returns up to 10 results, with no
-  ratings, hours, prices, or distance sorting. A Google match doesn't mean a place serves the
-  exact dish.
+  ratings, hours, or prices. A Google match doesn't mean a place serves the exact dish.
 - Location searches use a fixed 8 km bias around your rounded position. Google may still return
   places outside it.
 - The quiz is a short, team-written food match. Its scoring hasn't been evaluated with users and
