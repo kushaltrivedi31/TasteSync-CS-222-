@@ -100,6 +100,12 @@ Priya Agrawal, Ayaan Chawla, Kushal Trivedi, and Vidur Jannapureddy
 - The curated **Champaign-Urbana demo list** is still available as an explicitly selected source,
   labeled "Demo data". It is never shown as Google results or for another city.
 
+### Implemented: saved favorites
+
+- Save food recommendations to a favorites list that remains available after a refresh.
+- Favorites are stored only in this browser's `localStorage`; they are not synced or sent to the
+  server. Clear them with **Remove** in the saved favorites list.
+
 ### Phase 2: Spotify (researched, shown as unavailable)
 
 - A "Music-based mood suggestions: Not available" note under the mood picker explains why, and
@@ -734,7 +740,8 @@ Things that only a real key can confirm (pending):
   places outside it.
 - The quiz is a short, team-written food match. Its scoring hasn't been evaluated with users and
   doesn't measure mood.
-- There is no music integration (see above), saved history, or accounts.
+- There is no music integration (see above), saved search history, or accounts. Favorites are
+  stored locally in the browser only.
 - No production hosting is set up. `npm start` serves only the API, and the built client is
   served by `vite preview` for local checks only.
 - The Playwright tests cover the main flows in Chromium only, with mocked Google responses and no

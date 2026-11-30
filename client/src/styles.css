@@ -401,6 +401,32 @@ button {
   color: var(--color-text-muted);
 }
 
+.favorites-section {
+  margin-bottom: var(--space-5);
+}
+
+.favorites-section h3 {
+  margin-bottom: var(--space-2);
+}
+
+.favorites-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.favorites-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+}
+
 .selection-note {
   margin-top: var(--space-4);
   padding: var(--space-3) var(--space-4);
