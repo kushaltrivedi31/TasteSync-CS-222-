@@ -110,6 +110,12 @@ Priya Agrawal, Ayaan Chawla, Kushal Trivedi, and Vidur Jannapureddy
 - A compact, five-entry history of recommendation sets is also stored locally. Expand **Recent
   recommendations** to review it or clear it.
 
+### Implemented: dietary options filter
+
+- Filter food ideas by vegetarian or vegan options. Tags describe possible adaptations to a food
+  idea, not verified restaurant menus; check ingredients and preparation with the restaurant.
+- These tags are not allergy or cross-contamination guarantees.
+
 ### Phase 2: Spotify (researched, shown as unavailable)
 
 - A "Music-based mood suggestions: Not available" note under the mood picker explains why, and
@@ -120,7 +126,7 @@ Priya Agrawal, Ayaan Chawla, Kushal Trivedi, and Vidur Jannapureddy
 
 - Spotify sign-in, listening data, or music-based mood inference. See
   [Spotify integration](#spotify-integration-not-available) for the specific reasons.
-- Restaurant ratings, hours, prices, distance sorting, favorites, or dietary filters.
+- Restaurant ratings, hours, or prices.
 - Deployment or production hosting.
 - See the [Phase 2 checklist](#phase-2-checklist).
 
@@ -733,7 +739,7 @@ Things that only a real key can confirm (pending):
 ## Known limitations
 
 - Recommendations are fixed. Each mood always returns the same three items in the same order,
-  with no variety, personalization, or dietary filtering.
+  with no variety or personalization.
 - The demo restaurant list only covers a small, manually checked Champaign-Urbana list, and it can
   go out of date. Champaign and Urbana are treated as one area, and the city aliases are a fixed
   list (nearby towns such as Savoy aren't recognized).

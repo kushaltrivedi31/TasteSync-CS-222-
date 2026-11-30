@@ -39,6 +39,13 @@ describe("getRecommendations", () => {
     first.recommendations[0]!.name = "Changed";
     expect(getRecommendations("calm").recommendations[0]!.name).not.toBe("Changed");
   });
+
+  it("returns the dietary options declared for a recommendation", () => {
+    expect(getRecommendations("calm").recommendations[1]?.dietaryOptions).toEqual([
+      "vegetarian",
+      "vegan",
+    ]);
+  });
 });
 
 describe("parseMappings", () => {
@@ -81,5 +88,11 @@ describe("parseMappings", () => {
     const data = structuredClone(valid);
     data.adventurous[0]!.id = data.upbeat[0]!.id;
     expect(() => parseMappings(data)).toThrow(/unique across all moods/);
+  });
+
+  it("rejects unknown dietary options", () => {
+    const data = structuredClone(valid);
+    Object.assign(data.calm[0]!, { dietaryOptions: ["allergen-free"] });
+    expect(() => parseMappings(data)).toThrow(/Invalid mood mappings/);
   });
 });

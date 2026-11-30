@@ -4,13 +4,15 @@
       "id": "upbeat-street-tacos",
       "name": "Street tacos",
       "explanation": "Bright toppings like lime, salsa, and pickled onion, and they're easy to order a round of and share when you're feeling social.",
-      "cuisine": "street-tacos"
+      "cuisine": "street-tacos",
+      "dietaryOptions": ["vegetarian", "vegan"]
     },
     {
       "id": "upbeat-poke-bowl",
       "name": "Poke bowl",
       "explanation": "Colorful, build-your-own, and quick to grab, so it keeps pace with a busy, good-mood day instead of slowing it down.",
-      "cuisine": "poke"
+      "cuisine": "poke",
+      "dietaryOptions": ["vegetarian", "vegan"]
     },
     {
       "id": "upbeat-korean-fried-chicken",
@@ -30,13 +32,15 @@
       "id": "calm-mediterranean-mezze",
       "name": "Mediterranean mezze",
       "explanation": "Hummus, pita, falafel, and olives are small plates you can graze on at your own pace without any rush.",
-      "cuisine": "mediterranean"
+      "cuisine": "mediterranean",
+      "dietaryOptions": ["vegetarian", "vegan"]
     },
     {
       "id": "calm-cafe-soup-and-sandwich",
       "name": "Café soup and sandwich",
       "explanation": "A simple, familiar café lunch that pairs well with a book or a quiet corner and doesn't ask much of you.",
-      "cuisine": "cafe-soup-sandwich"
+      "cuisine": "cafe-soup-sandwich",
+      "dietaryOptions": ["vegetarian"]
     }
   ],
   "stressed": [
@@ -44,19 +48,22 @@
       "id": "stressed-mac-and-cheese",
       "name": "Mac and cheese",
       "explanation": "Familiar and predictable, so there are no surprises to think about when your head is already full.",
-      "cuisine": "mac-and-cheese"
+      "cuisine": "mac-and-cheese",
+      "dietaryOptions": ["vegetarian"]
     },
     {
       "id": "stressed-pizza-by-the-slice",
       "name": "Pizza by the slice",
       "explanation": "Fast, inexpensive, easy to find near campus, and easy to eat one-handed while you keep working through a deadline.",
-      "cuisine": "pizza-by-the-slice"
+      "cuisine": "pizza-by-the-slice",
+      "dietaryOptions": ["vegetarian"]
     },
     {
       "id": "stressed-burrito-bowl",
       "name": "Burrito bowl",
       "explanation": "One order covers a full meal with a few quick choices, so you can stop deciding about food and get back to what's on your plate.",
-      "cuisine": "burrito-bowl"
+      "cuisine": "burrito-bowl",
+      "dietaryOptions": ["vegetarian", "vegan"]
     }
   ],
   "low-energy": [
@@ -76,7 +83,8 @@
       "id": "low-energy-bagel-sandwich",
       "name": "Bagel sandwich",
       "explanation": "Quick to grab, takes a few minutes to eat, and keeps fine if you only finish half now and save the rest.",
-      "cuisine": "bagels"
+      "cuisine": "bagels",
+      "dietaryOptions": ["vegetarian"]
     }
   ],
   "adventurous": [
@@ -84,7 +92,8 @@
       "id": "adventurous-ethiopian",
       "name": "Ethiopian",
       "explanation": "Stews and vegetables served on injera and eaten by hand from a shared platter, a different way of eating if you haven't tried it.",
-      "cuisine": "ethiopian"
+      "cuisine": "ethiopian",
+      "dietaryOptions": ["vegetarian", "vegan"]
     },
     {
       "id": "adventurous-sichuan",

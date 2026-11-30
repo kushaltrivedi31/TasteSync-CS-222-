@@ -1,4 +1,4 @@
-import type { FoodRecommendation } from "../../../shared/moods";
+import { DIETARY_OPTION_LABELS, type FoodRecommendation } from "../../../shared/moods";
 
 interface RecommendationListProps {
   items: FoodRecommendation[];
@@ -31,6 +31,12 @@ export function RecommendationList({
           </span>
           <h3 className="recommendation-name">{item.name}</h3>
           <p className="recommendation-explanation">{item.explanation}</p>
+          {item.dietaryOptions && item.dietaryOptions.length > 0 && (
+            <p className="dietary-tags">
+              Possible options:{" "}
+              {item.dietaryOptions.map((option) => DIETARY_OPTION_LABELS[option]).join(", ")}
+            </p>
+          )}
           <button
             type="button"
             className="button button-secondary button-small"
