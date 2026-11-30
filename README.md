@@ -105,8 +105,6 @@ Priya Agrawal, Ayaan Chawla, Kushal Trivedi, and Vidur Jannapureddy
 - Save food recommendations to a favorites list that remains available after a refresh.
 - Favorites are stored only in this browser's `localStorage`; they are not synced or sent to the
   server. Clear them with **Remove** in the saved favorites list.
-- A compact, five-entry history of recommendation sets is also stored locally. Expand **Recent
-  recommendations** to review it or clear it.
 
 ### Phase 2: Spotify (researched, shown as unavailable)
 
@@ -742,8 +740,8 @@ Things that only a real key can confirm (pending):
   places outside it.
 - The quiz is a short, team-written food match. Its scoring hasn't been evaluated with users and
   doesn't measure mood.
-- There is no music integration (see above), saved restaurant search history, or accounts.
-  Favorites and recent recommendation sets are stored locally in the browser only.
+- There is no music integration (see above), saved search history, or accounts. Favorites are
+  stored locally in the browser only.
 - No production hosting is set up. `npm start` serves only the API, and the built client is
   served by `vite preview` for local checks only.
 - The Playwright tests cover the main flows in Chromium only, with mocked Google responses and no

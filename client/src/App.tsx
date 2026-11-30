@@ -16,11 +16,6 @@ import { SpotifyUnavailableNotice } from "./components/SpotifyUnavailableNotice"
 import { LocationError, getCurrentLocation } from "./geolocation";
 import { loadFavoriteRecommendations, saveFavoriteRecommendations } from "./favoritesStorage";
 import { loadSelectedMood, saveSelectedMood } from "./moodStorage";
-import {
-  loadRecommendationHistory,
-  MAX_RECOMMENDATION_HISTORY,
-  saveRecommendationHistory,
-} from "./recommendationHistory";
 import { useRestaurantSearch, type RestaurantWhere } from "./useRestaurantSearch";
 
 /** How the mood for a request was chosen. */
@@ -67,7 +62,6 @@ export function App() {
   const [request, setRequest] = useState<RequestState>({ status: "idle" });
   const [showValidation, setShowValidation] = useState(false);
   const [favorites, setFavorites] = useState<FoodRecommendation[]>(loadFavoriteRecommendations);
-  const [history, setHistory] = useState<RecommendationResponse[]>(loadRecommendationHistory);
 
   const [restaurantSource, setRestaurantSource] = useState<RestaurantSource>("google");
   const [city, setCity] = useState(DEFAULT_CITY_INPUT);
@@ -85,7 +79,6 @@ export function App() {
 
   // Cancel any in-flight request if the app unmounts.
   useEffect(() => () => controllerRef.current?.abort(), []);
-  useEffect(() => saveRecommendationHistory(history), [history]);
 
   async function loadRecommendations(choice: MoodChoice) {
     // Only the latest request may update the screen; cancel older ones.
@@ -100,7 +93,6 @@ export function App() {
       const result = await fetchRecommendations(choice.mood, controller.signal, choice.source);
       if (controllerRef.current !== controller) return;
       setRequest({ status: "success", choice, result });
-      setHistory((previous) => [result, ...previous].slice(0, MAX_RECOMMENDATION_HISTORY));
     } catch (error) {
       if (controllerRef.current !== controller) return;
       const message =
@@ -117,10 +109,6 @@ export function App() {
       : [...favorites, item];
     setFavorites(next);
     saveFavoriteRecommendations(next);
-  }
-
-  function clearRecommendationHistory() {
-    setHistory([]);
   }
 
   function focusPicker() {
@@ -361,26 +349,6 @@ export function App() {
 
           {request.status === "success" && (
             <>
-              {history.length > 0 && (
-                <details className="history-section">
-                  <summary>Recent recommendations ({history.length})</summary>
-                  <ol className="history-list" aria-label="Recent recommendations">
-                    {history.map((entry, index) => (
-                      <li key={`${entry.mood}-${index}`}>
-                        <strong>{moodLabel(entry.mood)}:</strong>{" "}
-                        {entry.recommendations.map((item) => item.name).join(", ")}
-                      </li>
-                    ))}
-                  </ol>
-                  <button
-                    type="button"
-                    className="button-text"
-                    onClick={clearRecommendationHistory}
-                  >
-                    Clear history
-                  </button>
-                </details>
-              )}
               {favorites.length > 0 && (
                 <section className="favorites-section" aria-labelledby="favorites-title">
                   <h3 id="favorites-title">Saved favorites</h3>
