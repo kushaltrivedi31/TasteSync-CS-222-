@@ -86,6 +86,8 @@ Priya Agrawal, Ayaan Chawla, Kushal Trivedi, and Vidur Jannapureddy
 - Results appear as accessible, numbered cards (name, address, **Open in Google Maps** link) and
   as numbered markers on a Google Map that fits all results. **Show on map** highlights a card's
   marker and pans to it. Selecting a marker highlights the matching card and moves focus to it.
+- When searching near your current location, results and map markers are sorted nearest-first,
+  with each place's approximate straight-line distance shown. City searches keep Google's order.
 - The searched food and location are always shown ("3 places from Google Maps near “Chicago,
   IL”" or "near your current location"). Results never claim a place serves the dish; they say it
   matched a Google search, and to check the menu.
@@ -105,6 +107,8 @@ Priya Agrawal, Ayaan Chawla, Kushal Trivedi, and Vidur Jannapureddy
 - Save food recommendations to a favorites list that remains available after a refresh.
 - Favorites are stored only in this browser's `localStorage`; they are not synced or sent to the
   server. Clear them with **Remove** in the saved favorites list.
+- A compact, five-entry history of recommendation sets is also stored locally. Expand **Recent
+  recommendations** to review it or clear it.
 
 ### Phase 2: Spotify (researched, shown as unavailable)
 
@@ -734,14 +738,13 @@ Things that only a real key can confirm (pending):
   go out of date. Champaign and Urbana are treated as one area, and the city aliases are a fixed
   list (nearby towns such as Savoy aren't recognized).
 - Google search is **not verified live** (see above). It returns up to 10 results, with no
-  ratings, hours, prices, or distance sorting. A Google match doesn't mean a place serves the
-  exact dish.
+  ratings, hours, or prices. A Google match doesn't mean a place serves the exact dish.
 - Location searches use a fixed 8 km bias around your rounded position. Google may still return
   places outside it.
 - The quiz is a short, team-written food match. Its scoring hasn't been evaluated with users and
   doesn't measure mood.
-- There is no music integration (see above), saved search history, or accounts. Favorites are
-  stored locally in the browser only.
+- There is no music integration (see above), saved restaurant search history, or accounts.
+  Favorites and recent recommendation sets are stored locally in the browser only.
 - No production hosting is set up. `npm start` serves only the API, and the built client is
   served by `vite preview` for local checks only.
 - The Playwright tests cover the main flows in Chromium only, with mocked Google responses and no
