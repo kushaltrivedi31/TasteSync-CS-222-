@@ -20,6 +20,10 @@ The **food vibe quiz** and **Google restaurant search with a map** are implement
 mocked Google responses. **Live Google verification is still pending** (no real API keys were
 used; see [Google verification status](#google-verification-status)).
 
+## Team Members
+
+Priya Agrawal, Ayaan Chawla, Kushal Trivedi, and Vidur Jannapureddy
+
 ## Features
 
 ### Implemented (Phase 1)
