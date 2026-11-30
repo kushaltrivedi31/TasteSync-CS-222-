@@ -4,6 +4,7 @@ import type {
   MoodSource,
   RecommendationResponse,
 } from "../../shared/moods";
+import { isDietaryOption } from "../../shared/moods";
 import type { Place, PlaceSearchResponse } from "../../shared/places";
 import {
   DEMO_AREA,
@@ -45,7 +46,9 @@ function isRecommendationResponse(
         typeof r?.id === "string" &&
         typeof r.name === "string" &&
         typeof r.explanation === "string" &&
-        typeof r.cuisine === "string",
+        typeof r.cuisine === "string" &&
+        (r.dietaryOptions === undefined ||
+          (Array.isArray(r.dietaryOptions) && r.dietaryOptions.every(isDietaryOption))),
     )
   );
 }

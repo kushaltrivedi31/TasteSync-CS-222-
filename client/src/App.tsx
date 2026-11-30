@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   MOOD_DETAILS,
+  DIETARY_OPTION_LABELS,
+  isDietaryOption,
   type FoodRecommendation,
+  type DietaryOption,
   type Mood,
   type MoodSource,
   type RecommendationResponse,
@@ -68,6 +71,7 @@ export function App() {
   const [showValidation, setShowValidation] = useState(false);
   const [favorites, setFavorites] = useState<FoodRecommendation[]>(loadFavoriteRecommendations);
   const [history, setHistory] = useState<RecommendationResponse[]>(loadRecommendationHistory);
+  const [dietaryFilter, setDietaryFilter] = useState<DietaryOption | "all">("all");
 
   const [restaurantSource, setRestaurantSource] = useState<RestaurantSource>("google");
   const [city, setCity] = useState(DEFAULT_CITY_INPUT);
@@ -78,6 +82,12 @@ export function App() {
   const [locationError, setLocationError] = useState<string | null>(null);
   const restaurants = useRestaurantSearch();
   const favoriteIds = new Set(favorites.map((favorite) => favorite.id));
+  const visibleRecommendations =
+    request.status === "success"
+      ? request.result.recommendations.filter(
+          (item) => dietaryFilter === "all" || item.dietaryOptions?.includes(dietaryFilter),
+        )
+      : [];
 
   const controllerRef = useRef<AbortController | null>(null);
   const pickerRef = useRef<HTMLFieldSetElement>(null);
@@ -121,6 +131,19 @@ export function App() {
 
   function clearRecommendationHistory() {
     setHistory([]);
+  }
+
+  function handleDietaryFilterChange(value: string) {
+    const nextFilter = value === "all" ? "all" : isDietaryOption(value) ? value : "all";
+    setDietaryFilter(nextFilter);
+    const activeSearch = restaurants.state;
+    if (
+      activeSearch.status !== "idle" &&
+      nextFilter !== "all" &&
+      !activeSearch.target.recommendation.dietaryOptions?.includes(nextFilter)
+    ) {
+      restaurants.reset();
+    }
   }
 
   function focusPicker() {
@@ -401,6 +424,24 @@ export function App() {
                   </ul>
                 </section>
               )}
+              <label className="dietary-filter">
+                Food preference
+                <select
+                  value={dietaryFilter}
+                  onChange={(event) => handleDietaryFilterChange(event.currentTarget.value)}
+                >
+                  <option value="all">All food ideas</option>
+                  {Object.entries(DIETARY_OPTION_LABELS).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="dietary-note">
+                Dietary tags describe possible food adaptations, not guaranteed menu options or
+                allergy safety. Confirm ingredients and preparation with the restaurant.
+              </p>
               <form className="where-form" onSubmit={handleCitySubmit}>
                 <fieldset className="source-choice">
                   <legend className="city-label">Restaurant results from</legend>
@@ -479,7 +520,7 @@ export function App() {
               </form>
 
               <RecommendationList
-                items={request.result.recommendations}
+                items={visibleRecommendations}
                 favoriteIds={favoriteIds}
                 onToggleFavorite={toggleFavorite}
                 activeId={
@@ -490,6 +531,12 @@ export function App() {
                 restaurantPanelId={RESTAURANT_PANEL_ID}
                 onFindRestaurants={(item) => findRestaurants(item)}
               />
+              {visibleRecommendations.length === 0 && (
+                <p className="dietary-empty" role="status">
+                  No food ideas match this preference. Choose another filter to see all available
+                  ideas.
+                </p>
+              )}
 
               {restaurantState.status !== "idle" && (
                 <RestaurantPanel

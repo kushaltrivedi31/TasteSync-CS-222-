@@ -33,6 +33,19 @@ export const MOOD_SOURCES = ["manual", "quiz"] as const;
 
 export type MoodSource = (typeof MOOD_SOURCES)[number];
 
+export const DIETARY_OPTIONS = ["vegetarian", "vegan"] as const;
+
+export type DietaryOption = (typeof DIETARY_OPTIONS)[number];
+
+export const DIETARY_OPTION_LABELS: Record<DietaryOption, string> = {
+  vegetarian: "Vegetarian options",
+  vegan: "Vegan options",
+};
+
+export function isDietaryOption(value: unknown): value is DietaryOption {
+  return typeof value === "string" && (DIETARY_OPTIONS as readonly string[]).includes(value);
+}
+
 export interface FoodRecommendation {
   /** Stable identifier, unique across all moods (e.g. "upbeat-street-tacos"). */
   id: string;
@@ -42,6 +55,8 @@ export interface FoodRecommendation {
   explanation: string;
   /** Tag used to look up matching restaurants. */
   cuisine: CuisineTag;
+  /** Possible dietary adaptations; availability varies by restaurant. */
+  dietaryOptions?: DietaryOption[];
 }
 
 /** Body of POST /api/recommendations. */
