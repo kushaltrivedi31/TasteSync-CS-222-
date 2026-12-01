@@ -105,8 +105,8 @@ Priya Agrawal, Ayaan Chawla, Kushal Trivedi, and Vidur Jannapureddy
 ### Implemented: saved favorites
 
 - Save food recommendations to a favorites list that remains available after a refresh.
-- Favorites are stored only in this browser's `localStorage`; they are not synced or sent to the
-  server. Clear them with **Remove** in the saved favorites list.
+- Remove a single favorite or clear the whole list. Favorites are stored only in this browser's
+  `localStorage`; they are not synced or sent to the server.
 - A compact, five-entry history of recommendation sets is also stored locally. Expand **Recent
   recommendations** to review it or clear it.
 

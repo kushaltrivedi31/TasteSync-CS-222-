@@ -151,6 +151,29 @@ describe("App", () => {
     expect(screen.queryByRole("region", { name: "Saved favorites" })).not.toBeInTheDocument();
   });
 
+  it("clears all saved favorites at once", async () => {
+    mockSuccessfulFetch();
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(screen.getByRole("radio", { name: "Calm" }));
+    await user.click(getButton());
+    await screen.findByRole("heading", { name: /feeling calm/i });
+    await user.click(screen.getByRole("button", { name: "Save calm food 1 as favorites" }));
+    await user.click(screen.getByRole("button", { name: "Save calm food 2 as favorites" }));
+    expect(screen.getByRole("region", { name: "Saved favorites" })).toHaveTextContent(
+      "calm food 1",
+    );
+    expect(screen.getByRole("region", { name: "Saved favorites" })).toHaveTextContent(
+      "calm food 2",
+    );
+
+    await user.click(screen.getByRole("button", { name: "Clear all favorites" }));
+
+    expect(screen.queryByRole("region", { name: "Saved favorites" })).not.toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem("tastesync:favorites") ?? "null")).toEqual([]);
+  });
+
   it("keeps recent recommendations across reloads and can clear the history", async () => {
     mockSuccessfulFetch();
     const user = userEvent.setup();
