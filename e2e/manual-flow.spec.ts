@@ -1,5 +1,35 @@
 import { expect, test } from "@playwright/test";
 
+test("choose a mood and get recommendations using only the keyboard", async ({ page }) => {
+  await page.goto("/");
+
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: /pick your mood/i })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: /find your food vibe/i })).toBeFocused();
+  await page.keyboard.press("Tab");
+
+  const upbeat = page.getByRole("radio", { name: "Upbeat" });
+  const calm = page.getByRole("radio", { name: "Calm" });
+  await expect(upbeat).toBeFocused();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("ArrowDown");
+  await expect(calm).toBeFocused();
+  await expect(calm).toBeChecked();
+
+  await page.keyboard.press("Tab");
+  const submit = page.getByRole("button", { name: "Get recommendations" });
+  await expect(submit).toBeFocused();
+  await page.keyboard.press("Enter");
+
+  await expect(
+    page.getByRole("heading", { name: "Ideas for when you're feeling calm" }),
+  ).toBeVisible();
+  const recommendations = page.getByRole("list", { name: "Food recommendations" });
+  await expect(recommendations.getByRole("listitem")).toHaveCount(3);
+  await expect(recommendations.getByRole("listitem").first()).toContainText("Ramen");
+});
+
 test("pick a mood, get recommendations from the real API, then change the mood", async ({
   page,
 }) => {
