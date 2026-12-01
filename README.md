@@ -753,8 +753,9 @@ Things that only a real key can confirm (pending):
   Favorites and recent recommendation sets are stored locally in the browser only.
 - No production hosting is set up. `npm start` serves only the API, and the built client is
   served by `vite preview` for local checks only.
-- The Playwright tests cover the main flows in Chromium only, with mocked Google responses and no
-  real map. Network and server error states are covered by component tests with mocked HTTP.
+- The Playwright tests cover the main flows and keyboard-only mood selection in Chromium, with
+  mocked Google responses and no real map. Network and server error states are covered by
+  component tests with mocked HTTP.
 - The mood pairings are subjective team choices and have not been evaluated with users yet.
 
 ## Phase 2 checklist
