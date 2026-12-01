@@ -405,8 +405,16 @@ button {
   margin-bottom: var(--space-5);
 }
 
-.favorites-section h3 {
+.favorites-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
   margin-bottom: var(--space-2);
+}
+
+.favorites-header h3 {
+  margin: 0;
 }
 
 .favorites-list {

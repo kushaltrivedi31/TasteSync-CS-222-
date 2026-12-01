@@ -129,6 +129,11 @@ export function App() {
     saveFavoriteRecommendations(next);
   }
 
+  function clearFavorites() {
+    setFavorites([]);
+    saveFavoriteRecommendations([]);
+  }
+
   function clearRecommendationHistory() {
     setHistory([]);
   }
@@ -406,7 +411,12 @@ export function App() {
               )}
               {favorites.length > 0 && (
                 <section className="favorites-section" aria-labelledby="favorites-title">
-                  <h3 id="favorites-title">Saved favorites</h3>
+                  <div className="favorites-header">
+                    <h3 id="favorites-title">Saved favorites</h3>
+                    <button type="button" className="button-text" onClick={clearFavorites}>
+                      Clear all favorites
+                    </button>
+                  </div>
                   <ul className="favorites-list">
                     {favorites.map((favorite) => (
                       <li key={favorite.id}>
