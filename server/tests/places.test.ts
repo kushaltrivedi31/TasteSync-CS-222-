@@ -2,11 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import { CUISINE_SEARCH_TERMS, MAX_PLACE_RESULTS } from "../../shared/places.js";
 import { CUISINE_TAGS } from "../../shared/restaurants.js";
 import {
+  PLACES_DETAIL_FIELDS,
   PLACES_FIELD_MASK,
   PlacesError,
   buildTextSearchBody,
   normalizePlaces,
   placeSearchUrl,
+  placesFieldMask,
   roundCoordinate,
   searchPlaces,
 } from "../src/places.js";
@@ -108,6 +110,99 @@ describe("normalizePlaces", () => {
 
   it("rejects a response that isn't the expected shape", () => {
     expect(() => normalizePlaces({ places: "nope" })).toThrow(PlacesError);
+  });
+});
+
+describe("optional place details", () => {
+  const withDetails = {
+    rating: 4.56,
+    userRatingCount: 1234,
+    priceLevel: "PRICE_LEVEL_MODERATE",
+    currentOpeningHours: {
+      openNow: true,
+      weekdayDescriptions: ["Monday: 11:00 AM – 9:00 PM", "  ", "Tuesday: Closed"],
+    },
+  };
+
+  it("adds the Enterprise detail fields to the field mask only when turned on", () => {
+    expect(placesFieldMask()).toBe(PLACES_FIELD_MASK);
+    expect(placesFieldMask(false)).toBe(PLACES_FIELD_MASK);
+    expect(placesFieldMask(true)).toBe(
+      `${PLACES_FIELD_MASK},places.rating,places.userRatingCount,places.priceLevel,places.currentOpeningHours`,
+    );
+    expect(PLACES_DETAIL_FIELDS).not.toMatch(/reviews|websiteUri|PhoneNumber/);
+  });
+
+  it("maps rating, rating count, price level, and opening hours", () => {
+    const [place] = normalizePlaces({ places: [googlePlace(1, withDetails)] }, true);
+    expect(place).toMatchObject({
+      id: "place-1",
+      rating: 4.6,
+      ratingCount: 1234,
+      priceLevel: "moderate",
+      openNow: true,
+      hours: ["Monday: 11:00 AM – 9:00 PM", "Tuesday: Closed"],
+    });
+  });
+
+  it.each([
+    ["PRICE_LEVEL_FREE", "free"],
+    ["PRICE_LEVEL_INEXPENSIVE", "inexpensive"],
+    ["PRICE_LEVEL_EXPENSIVE", "expensive"],
+    ["PRICE_LEVEL_VERY_EXPENSIVE", "very-expensive"],
+  ])("maps Google price level %s to %s", (googleLevel, level) => {
+    const [place] = normalizePlaces(
+      { places: [googlePlace(1, { priceLevel: googleLevel })] },
+      true,
+    );
+    expect(place!.priceLevel).toBe(level);
+  });
+
+  it("drops malformed details but keeps the place", () => {
+    const plain = normalizePlaces({ places: [googlePlace(1)] })[0];
+    const [place] = normalizePlaces(
+      {
+        places: [
+          googlePlace(1, {
+            rating: 7,
+            userRatingCount: 50,
+            priceLevel: "PRICE_LEVEL_UNSPECIFIED",
+            currentOpeningHours: { openNow: "yes", weekdayDescriptions: "Mon" },
+          }),
+        ],
+      },
+      true,
+    );
+    expect(place).toEqual(plain);
+  });
+
+  it("keeps a rating without a usable count", () => {
+    const [place] = normalizePlaces(
+      { places: [googlePlace(1, { rating: 3.8, userRatingCount: -2 })] },
+      true,
+    );
+    expect(place).toMatchObject({ rating: 3.8 });
+    expect(place).not.toHaveProperty("ratingCount");
+  });
+
+  it("leaves details out when they weren't requested", () => {
+    const [place] = normalizePlaces({ places: [googlePlace(1, withDetails)] });
+    for (const key of ["rating", "ratingCount", "priceLevel", "openNow", "hours"]) {
+      expect(place).not.toHaveProperty(key);
+    }
+  });
+
+  it("sends the larger field mask from searchPlaces when includeDetails is set", async () => {
+    const fetchImpl = vi.fn(async () => Response.json({ places: [googlePlace(1, withDetails)] }));
+    const result = await searchPlaces({ apiKey: "k", fetchImpl, includeDetails: true }, "ramen", {
+      kind: "city",
+      city: "Chicago",
+    });
+    const [, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect((init.headers as Record<string, string>)["X-Goog-FieldMask"]).toBe(
+      placesFieldMask(true),
+    );
+    expect(result.places[0]).toMatchObject({ rating: 4.6, priceLevel: "moderate" });
   });
 });
 

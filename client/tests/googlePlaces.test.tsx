@@ -179,6 +179,56 @@ describe("Google restaurant search", () => {
     expect(within(region).getByLabelText("Google Maps")).toHaveAttribute("translate", "no");
     // No browser key in tests, so the map explains itself and the list still works.
     expect(within(region).getByText(/map preview isn't set up/i)).toBeInTheDocument();
+    // Ratings, prices, and hours are off unless the server turns them on.
+    expect(within(region).queryByText(/rated/i)).not.toBeInTheDocument();
+    expect(region).not.toHaveTextContent(/ratings, prices, and hours/i);
+  });
+
+  it("shows Google ratings, price level, and hours when the server includes them", async () => {
+    mockApi(async (query) => {
+      const result = placesResult(query, ["Ramen Place", "Noodle Bar"]);
+      result.places[0] = {
+        ...result.places[0]!,
+        rating: 4.6,
+        ratingCount: 1234,
+        priceLevel: "moderate",
+        openNow: true,
+        hours: ["Monday: 11:00 AM – 9:00 PM", "Tuesday: Closed"],
+      };
+      result.places[1] = { ...result.places[1]!, rating: 3.8, priceLevel: "free", openNow: false };
+      return json(result);
+    });
+    const user = await showCalm();
+    await user.click(screen.getByRole("button", { name: "Find restaurants for Ramen" }));
+
+    const region = await screen.findByRole("region", { name: "Places for ramen" });
+    const first = (await within(region).findByText("Ramen Place")).closest("li")!;
+    expect(first).toHaveTextContent("Rated 4.6/5 from 1,234 Google ratings");
+    expect(first).toHaveTextContent("Price level: moderate");
+    expect(first).toHaveTextContent("Open now");
+    expect(within(first).getByText(/opening hours/i)).toHaveTextContent(
+      "Opening hours for Ramen Place",
+    );
+    expect(first).toHaveTextContent("Tuesday: Closed");
+
+    const second = within(region).getByText("Noodle Bar").closest("li")!;
+    expect(second).toHaveTextContent("Rated 3.8/5 on Google");
+    expect(second).toHaveTextContent("Price level: free");
+    expect(second).toHaveTextContent("Closed now");
+    expect(within(second).queryByText(/opening hours/i)).not.toBeInTheDocument();
+
+    expect(region).toHaveTextContent(/ratings, prices, and hours are google's as of this search/i);
+  });
+
+  it("rejects place details with the wrong type", async () => {
+    mockApi(async (query) => {
+      const result = placesResult(query, ["Odd Place"]);
+      return json({ ...result, places: result.places.map((p) => ({ ...p, rating: "4.5" })) });
+    });
+    const user = await showCalm();
+    await user.click(screen.getByRole("button", { name: "Find restaurants for Ramen" }));
+    expect(await within(panel()).findByRole("alert")).toHaveTextContent(/unexpected response/i);
+    expect(screen.queryByText("Odd Place")).not.toBeInTheDocument();
   });
 
   it("uses the browser location only after 'Use my location' and searches near it", async () => {

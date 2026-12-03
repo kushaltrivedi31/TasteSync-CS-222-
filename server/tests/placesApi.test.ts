@@ -73,6 +73,50 @@ describe("GET /api/places/search", () => {
     expect(sent.locationBias.circle.center).toEqual({ latitude: 40.116, longitude: -88.244 });
   });
 
+  it("includes ratings, price level, and hours when the server turns details on", async () => {
+    const fetchImpl = vi.fn(async () =>
+      Response.json({
+        places: [
+          {
+            ...PLACE,
+            rating: 4.4,
+            userRatingCount: 87,
+            priceLevel: "PRICE_LEVEL_INEXPENSIVE",
+            currentOpeningHours: { openNow: false, weekdayDescriptions: ["Monday: Closed"] },
+          },
+        ],
+      }),
+    );
+    const app = createApp({ places: { apiKey: "k", fetchImpl, includeDetails: true } });
+    const res = await request(app)
+      .get("/api/places/search")
+      .query({ cuisine: "ramen", city: "Champaign" });
+
+    expect(res.status).toBe(200);
+    expect((res.body as PlaceSearchResponse).places[0]).toMatchObject({
+      rating: 4.4,
+      ratingCount: 87,
+      priceLevel: "inexpensive",
+      openNow: false,
+      hours: ["Monday: Closed"],
+    });
+    const [, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect((init.headers as Record<string, string>)["X-Goog-FieldMask"]).toContain("places.rating");
+  });
+
+  it("leaves details out by default", async () => {
+    const { app, fetchImpl } = appWithGoogle(async () =>
+      Response.json({ places: [{ ...PLACE, rating: 4.4, priceLevel: "PRICE_LEVEL_MODERATE" }] }),
+    );
+    const res = await request(app)
+      .get("/api/places/search")
+      .query({ cuisine: "ramen", city: "Champaign" });
+
+    expect((res.body as PlaceSearchResponse).places[0]).not.toHaveProperty("rating");
+    const [, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect((init.headers as Record<string, string>)["X-Goog-FieldMask"]).not.toContain("rating");
+  });
+
   it("explains when Google search isn't configured, without calling Google", async () => {
     const app = createApp();
     const res = await request(app)

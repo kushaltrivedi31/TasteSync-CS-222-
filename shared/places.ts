@@ -33,6 +33,21 @@ export const MAX_PLACE_RESULTS = 10;
 /** Radius used to bias "Use my location" searches, in meters. */
 export const NEARBY_RADIUS_METERS = 8000;
 
+/** Google's price levels, simplified. Google's "unspecified" level is treated as missing. */
+export const PRICE_LEVELS = [
+  "free",
+  "inexpensive",
+  "moderate",
+  "expensive",
+  "very-expensive",
+] as const;
+
+export type PriceLevel = (typeof PRICE_LEVELS)[number];
+
+export function isPriceLevel(value: unknown): value is PriceLevel {
+  return typeof value === "string" && (PRICE_LEVELS as readonly string[]).includes(value);
+}
+
 export interface Place {
   /** Google place ID (the only Places field that may be stored long-term). */
   id: string;
@@ -41,6 +56,20 @@ export interface Place {
   location: { lat: number; lng: number };
   /** Link that opens the place in Google Maps. */
   googleMapsUri: string;
+  /*
+   * Optional details. The server only requests them when
+   * GOOGLE_PLACES_INCLUDE_DETAILS is on (they are billed at a higher Google
+   * SKU), and Google may leave any of them out for a given place.
+   */
+  /** Average Google rating, 1.0–5.0. */
+  rating?: number;
+  /** Number of Google ratings behind `rating`. */
+  ratingCount?: number;
+  priceLevel?: PriceLevel;
+  /** Whether the place was open when the search ran. */
+  openNow?: boolean;
+  /** Google's opening hours for the next seven days, one line per day. */
+  hours?: string[];
 }
 
 export type PlaceSearchLocation =
