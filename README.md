@@ -12,13 +12,15 @@ The mood-to-food pairings are **curated design choices** written by the team. Th
 scientific findings and are not medical or nutritional advice.
 
 CS 222 project. **Current status:** Phase 1 (manual mood → food recommendations) is done. From
-Phase 2, **restaurant suggestions from a curated Champaign-Urbana demo dataset** are done.
+Phase 2, the **food vibe quiz**, **Google restaurant search with a map** (with optional ratings,
+price levels, and hours), and the labeled **Champaign-Urbana demo list** are done, along with
+saved favorites, recent recommendations, and a vegetarian/vegan filter. The app can run as a
+single production server (see [Deploying](#deploying)), but it isn't hosted anywhere yet.
 Spotify-based mood suggestions were researched and are **not implemented**: Spotify's current
 Developer Policy and API access don't permit them for this app. The UI shows an honest
 "Not available" note instead (see [Spotify integration](#spotify-integration-not-available)).
-The **food vibe quiz** and **Google restaurant search with a map** are implemented and tested with
-mocked Google responses. **Live Google verification is still pending** (no real API keys were
-used; see [Google verification status](#google-verification-status)).
+Google features are tested with mocked Google responses. **Live Google verification is still
+pending** (no real API keys were used; see [Google verification status](#google-verification-status)).
 
 ## Team Members
 
@@ -121,6 +123,17 @@ Priya Agrawal, Ayaan Chawla, Kushal Trivedi, and Vidur Jannapureddy
 - Filter food ideas by vegetarian or vegan options. Tags describe possible adaptations to a food
   idea, not verified restaurant menus; check ingredients and preparation with the restaurant.
 - These tags are not allergy or cross-contamination guarantees.
+
+### Implemented: production server
+
+- `npm run build` and then `npm start` run one Express server that serves both the API (under
+  `/api`) and the built web app, so TasteSync can be deployed to any Node.js host (see
+  [Deploying](#deploying)).
+- Page paths fall back to the app, so links and reloads work. Missing files get a real 404.
+- Hashed asset files are cached for a year, and the page itself is always revalidated, so a new
+  deploy shows up on the next visit.
+- `TRUST_PROXY` lets the Google search rate limit see each visitor's IP behind a host's load
+  balancer.
 
 ### Phase 2: Spotify (researched, shown as unavailable)
 
@@ -238,12 +251,19 @@ You can also run one workspace's tests, for example `npm test -w server` or `npm
     explanation. Select **Choose a different vibe**, pick another, then request food ideas. The
     results say "Mood chosen manually (quiz suggested …)". Switch to **Pick your mood**: your
     remembered manual mood is unchanged.
-12. Google search **without keys**: choose **Google Maps search** and **Find restaurants**. A
+12. Favorites and history: with results showing, select **Save favorite** on two cards. Both
+    appear under **Saved favorites**. Reload and request recommendations again: they're still
+    there. Remove one, then select **Clear all favorites**. Expand **Recent recommendations** to
+    see earlier result sets, then select **Clear history**.
+13. Dietary filter: with Calm results showing, set **Food preference** to **Vegan options**. Only
+    **Mediterranean mezze** stays, and the note under the filter says the tags aren't menu or
+    allergy guarantees. Set it back to **All food ideas**.
+14. Google search **without keys**: choose **Google Maps search** and **Find restaurants**. A
     "Google restaurant search isn't available" message appears, with a button to switch to the
     labeled demo list.
-13. Google search **with keys** (pending live verification): see the checklist in
+15. Google search **with keys** (pending live verification): see the checklist in
     [Google verification status](#google-verification-status).
-14. Production build: stop `npm run dev`, run `npm run build` and then `npm start`, and open
+16. Production build: stop `npm run dev`, run `npm run build` and then `npm start`, and open
     <http://localhost:3001>. The whole app works from that one server, and opening
     <http://localhost:3001/any/path> or reloading still shows the app.
 
@@ -850,9 +870,10 @@ Details:
   Favorites and recent recommendation sets are stored locally in the browser only.
 - TasteSync isn't hosted anywhere yet. The production server (see [Deploying](#deploying)) has
   been checked locally and by automated tests, not on a real host.
-- The Playwright tests cover the main flows and keyboard-only mood selection in Chromium, with
-  mocked Google responses and no real map. Network and server error states are covered by
-  component tests with mocked HTTP.
+- The Playwright tests cover the main flows, keyboard-only mood selection, and Google ratings and
+  hours in Chromium, with mocked Google responses and no real map. Favorites, history, the
+  dietary filter, and network and server error states are covered by component tests with
+  mocked HTTP.
 - The mood pairings are subjective team choices and have not been evaluated with users yet.
 
 ## Phase 2 checklist
