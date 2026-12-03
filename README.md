@@ -182,25 +182,29 @@ points it at a local mock of the Text Search endpoint. Leave it unset otherwise.
 
 Run these from the repository root.
 
-| Command                | What it does                                                           |
-| ---------------------- | ---------------------------------------------------------------------- |
-| `npm run dev`          | Starts the API (auto-restarts on change) and the Vite dev server       |
-| `npm test`             | Runs all Vitest suites (server and client)                             |
-| `npm run test:e2e`     | Runs the Playwright smoke test (starts both servers itself)            |
-| `npm run lint`         | Runs ESLint                                                            |
-| `npm run format`       | Formats files with Prettier                                            |
-| `npm run format:check` | Checks formatting without changing files                               |
-| `npm run typecheck`    | Type-checks the client, server, shared code, and e2e tests             |
-| `npm run build`        | Production build: `server/dist` (compiled JS) and `client/dist`        |
-| `npm start`            | Runs the built API and web app on one port (run `npm run build` first) |
-| `npm run preview`      | Runs the built API and serves the built client (with the `/api` proxy) |
-| `npm run check`        | Lint, format check, typecheck, tests, and build in one go              |
+| Command                | What it does                                                                  |
+| ---------------------- | ----------------------------------------------------------------------------- |
+| `npm run dev`          | Starts the API (auto-restarts on change) and the Vite dev server              |
+| `npm test`             | Runs all Vitest suites (server and client)                                    |
+| `npm run test:e2e`     | Runs the Playwright browser tests (starts the servers and mock Google itself) |
+| `npm run lint`         | Runs ESLint                                                                   |
+| `npm run format`       | Formats files with Prettier                                                   |
+| `npm run format:check` | Checks formatting without changing files                                      |
+| `npm run typecheck`    | Type-checks the client, server, shared code, and e2e tests                    |
+| `npm run build`        | Production build: `server/dist` (compiled JS) and `client/dist`               |
+| `npm start`            | Runs the built API and web app on one port (run `npm run build` first)        |
+| `npm run preview`      | Runs the built API and serves the built client (with the `/api` proxy)        |
+| `npm run check`        | Lint, format check, typecheck, tests, and build in one go                     |
 
 Before the first Playwright run, install the browser once:
 
 ```bash
 npx playwright install chromium
 ```
+
+Playwright runs the browser tests in parallel. If they time out on your machine (seen on Windows,
+where five browsers plus the Vite dev server can be too slow), run them one at a time with
+`npm run test:e2e -- --workers=1`. CI runs them in parallel on Linux.
 
 You can also run one workspace's tests, for example `npm test -w server` or `npm test -w client`.
 
@@ -248,7 +252,7 @@ You can also run one workspace's tests, for example `npm test -w server` or `npm
 ```
 .
 ├── shared/
-│   ├── moods.ts             # Mood list, labels, mood sources, request/response/error types
+│   ├── moods.ts             # Moods, labels, mood sources, dietary options, request/response/error types
 │   ├── restaurants.ts       # Cuisine tags, demo area, and demo restaurant response types
 │   └── places.ts            # Google search terms per cuisine tag and Places response types
 ├── server/                  # Express + TypeScript API
@@ -271,7 +275,12 @@ You can also run one workspace's tests, for example `npm test -w server` or `npm
 │   │   ├── geolocation.ts   # "Use my location" wrapper with typed errors
 │   │   ├── maps/googleMaps.ts      # Maps JavaScript API loader and browser config
 │   │   ├── moodStorage.ts   # Remembers the last manually selected mood in localStorage
-│   │   └── components/      # MoodPicker, FoodVibeQuiz, RecommendationList, RestaurantPanel, RestaurantMap
+│   │   ├── favoritesStorage.ts     # Saved favorite recommendations in localStorage
+│   │   ├── recommendationHistory.ts  # The last five recommendation sets in localStorage
+│   │   ├── restaurantDistance.ts   # Straight-line distance and nearest-first sorting
+│   │   ├── placeDetails.ts  # Formats Google ratings and price levels
+│   │   └── components/      # MoodPicker, FoodVibeQuiz, RecommendationList, RestaurantPanel,
+│   │                        # RestaurantMap, SpotifyUnavailableNotice
 │   ├── tests/               # React Testing Library tests (HTTP is mocked)
 │   └── vite.config.ts       # Dev/preview proxy for /api and Vitest config
 ├── e2e/                     # Playwright tests against the real servers (+ a mock Google Text Search server)
@@ -333,17 +342,23 @@ curl -X POST http://localhost:3001/api/recommendations \
       "id": "calm-mediterranean-mezze",
       "name": "Mediterranean mezze",
       "explanation": "…",
-      "cuisine": "mediterranean"
+      "cuisine": "mediterranean",
+      "dietaryOptions": ["vegetarian", "vegan"]
     },
     {
       "id": "calm-cafe-soup-and-sandwich",
       "name": "Café soup and sandwich",
       "explanation": "…",
-      "cuisine": "cafe-soup-sandwich"
+      "cuisine": "cafe-soup-sandwich",
+      "dietaryOptions": ["vegetarian"]
     }
   ]
 }
 ```
+
+`dietaryOptions` lists possible `"vegetarian"` or `"vegan"` versions of a food idea and is left
+out when there are none. It powers the **Food preference** filter; it isn't a verified menu or an
+allergy guarantee.
 
 ### `GET /api/restaurants`
 
@@ -551,6 +566,9 @@ Rules, enforced when the server starts and by `npm test`:
 - `cuisine` must be one of `CUISINE_TAGS` in `shared/restaurants.ts`. It decides which
   restaurants the **Find restaurants** button shows. Each tag is currently used by exactly one
   recommendation, and a test checks this.
+- `dietaryOptions` is optional. If present, it may only contain `"vegetarian"` and `"vegan"`
+  (`DIETARY_OPTIONS` in `shared/moods.ts`). Add a tag only when the food is commonly available
+  that way, since it describes a possible version of the dish, not a verified menu.
 
 If the file breaks a rule, the server refuses to start and prints which rule failed. Restart
 `npm run dev` after editing, or it restarts automatically when you save.
@@ -629,7 +647,8 @@ details from memory.
 
 ## Spotify integration: not available
 
-**Status:** researched on 2026-11-26 and deliberately not implemented. No Spotify credentials,
+**Status:** researched on 2026-11-26, re-checked against Spotify's pages on 2026-12-03, and
+deliberately not implemented. No Spotify credentials,
 OAuth flow, tokens, or API calls exist in this codebase, so there is nothing to verify with a real
 Spotify account. `.env.example` has no Spotify variables for the same reason.
 
@@ -653,23 +672,32 @@ reasons.
 - Developer Terms section V.4 separately requires "explicit consent from the user" for any use of
   Spotify Personal Data beyond displaying it back to them. Consent would address V.4, but Policy
   III.13 has no consent exception.
+- Policy section III, item 14 also says not to "ingest Spotify Content into a machine learning or
+  AI model", so having an AI model guess a mood from track or artist names is ruled out too.
 
 This is the team's reading of the published text, not legal advice or a ruling from Spotify.
 
 **2. Data: what a new app can still access is too thin for a meaningful mood signal.**
 
-| Data                                                                       | Status for a new development-mode app                                                                                                                                    |
-| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Audio Features (valence, energy, tempo), Audio Analysis                    | Unavailable to apps created after 27 Nov 2024 ([announcement](https://developer.spotify.com/blog/2024-11-27-changes-to-the-web-api))                                     |
-| Recommendations, Related Artists                                           | Unavailable since the same change                                                                                                                                        |
-| Track and artist `popularity`, artist `followers`                          | Removed for development-mode apps ([February 2026 changelog](https://developer.spotify.com/documentation/web-api/references/changes/february-2026))                      |
-| Get Several Artists / Tracks (batch lookups)                               | Removed for development-mode apps (same changelog)                                                                                                                       |
-| Artist `genres` (single Get Artist only)                                   | Still returned but marked **Deprecated**, and empty for unclassified artists ([Get Artist](https://developer.spotify.com/documentation/web-api/reference/get-an-artist)) |
-| Recently Played (`user-read-recently-played`), Top Items (`user-top-read`) | Still available, but they return track/artist names, `explicit`, and `duration_ms`, which say nothing reliable about mood                                                |
+| Data                                                                       | Status for a new development-mode app                                                                                                                                                                              |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Audio Features (valence, energy, tempo), Audio Analysis                    | Unavailable to apps created on or after 27 Nov 2024, and to older development-mode apps without a pending extension request ([announcement](https://developer.spotify.com/blog/2024-11-27-changes-to-the-web-api)) |
+| Recommendations, Related Artists                                           | Unavailable since the same change                                                                                                                                                                                  |
+| Track and artist `popularity`, artist `followers`                          | Removed for development-mode apps ([February 2026 changelog](https://developer.spotify.com/documentation/web-api/references/changes/february-2026))                                                                |
+| Get Several Artists / Tracks (batch lookups)                               | Removed for development-mode apps (same changelog)                                                                                                                                                                 |
+| Artist `genres` (single Get Artist only)                                   | Still returned but marked **Deprecated**, and empty for unclassified artists ([Get Artist](https://developer.spotify.com/documentation/web-api/reference/get-an-artist))                                           |
+| Recently Played (`user-read-recently-played`), Top Items (`user-top-read`) | Still available, but they return track/artist names, `explicit`, and `duration_ms`, which say nothing reliable about mood                                                                                          |
 
 Development-mode apps are also limited to **5 allowlisted users**, and the app owner needs Spotify
 Premium ([quota modes](https://developer.spotify.com/documentation/web-api/concepts/quota-modes)).
 Extended quota is only granted to organizations with at least 250k monthly active users.
+
+**Other music services.** Apple's MusicKit terms (Apple Developer Program License Agreement,
+section 3.3.6(D)) don't allow using MusicKit "for purposes unrelated to facilitating access to
+Your end users’ Apple Music subscriptions", and limit listening metadata to clearly disclosed
+features, so a mood guess doesn't fit there either. Last.fm's API terms haven't been checked
+yet. The food vibe quiz is the team's alternative: it asks about music taste directly instead of
+reading anyone's listening data.
 
 ### What would have to change
 
