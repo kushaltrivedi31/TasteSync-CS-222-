@@ -1,4 +1,5 @@
 import express, { type ErrorRequestHandler, type Response } from "express";
+import path from "node:path";
 import { z } from "zod";
 import {
   MOOD_SOURCES,
@@ -104,6 +105,51 @@ export interface AppOptions {
   places?: Omit<PlacesConfig, "apiKey"> & { apiKey?: string };
   /** Limits for /api/places requests. Defaults to 20 per minute per client. */
   placesRateLimit?: RateLimitOptions;
+  /**
+   * Absolute path to the built web app (client/dist). When set, the server
+   * also serves the app, so one process handles everything in production.
+   */
+  clientDir?: string;
+  /**
+   * Number of reverse proxies in front of the server (Express "trust proxy").
+   * Behind a host's load balancer this lets rate limiting see each visitor's
+   * IP instead of the proxy's. Leave unset when clients connect directly.
+   */
+  trustProxy?: number;
+}
+
+/** Long-lived caching is safe for Vite's content-hashed files in assets/. */
+const IMMUTABLE_CACHE = "public, max-age=31536000, immutable";
+
+/**
+ * Serves the built single-page app: static files first, then index.html for
+ * any other page path so links and refreshes work. Paths that look like files
+ * (with an extension) that don't exist get a plain 404 instead of the page.
+ */
+function serveClient(app: express.Express, clientDir: string): void {
+  const indexFile = path.join(clientDir, "index.html");
+  const assetsDir = path.join(clientDir, "assets") + path.sep;
+
+  app.use(
+    express.static(clientDir, {
+      index: false,
+      setHeaders(res, filePath) {
+        if (filePath.startsWith(assetsDir)) res.setHeader("Cache-Control", IMMUTABLE_CACHE);
+      },
+    }),
+  );
+
+  app.use((req, res, next) => {
+    if ((req.method !== "GET" && req.method !== "HEAD") || path.extname(req.path) !== "") {
+      next();
+      return;
+    }
+    // Always revalidate the page so a new deploy's asset names are picked up.
+    res.setHeader("Cache-Control", "no-cache");
+    res.sendFile(indexFile, (error) => {
+      if (error) next(error);
+    });
+  });
 }
 
 function sendError(
@@ -124,6 +170,7 @@ function sendError(
 export function createApp(options: AppOptions = {}): express.Express {
   const app = express();
   app.disable("x-powered-by");
+  if (options.trustProxy !== undefined) app.set("trust proxy", options.trustProxy);
   app.use(express.json({ limit: "10kb" }));
 
   app.get("/api/health", (_req, res) => {
@@ -232,6 +279,8 @@ export function createApp(options: AppOptions = {}): express.Express {
   app.use("/api", (_req, res) => {
     sendError(res, 404, "NOT_FOUND", "API route not found");
   });
+
+  if (options.clientDir) serveClient(app, options.clientDir);
 
   const errorHandler: ErrorRequestHandler = (err: unknown, _req, res, next) => {
     if (res.headersSent) {
