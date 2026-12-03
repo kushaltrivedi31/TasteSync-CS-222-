@@ -27,13 +27,15 @@ export default defineConfig({
       timeout: 60_000,
     },
     {
-      // The real Express server, pointed at the mock instead of Google.
+      // The real Express server, pointed at the mock instead of Google, with
+      // the optional rating/price/hours fields turned on.
       command: "npm run dev -w server",
       url: `http://localhost:${API_PORT}/api/health`,
       env: {
         PORT: String(API_PORT),
         GOOGLE_PLACES_API_KEY: "e2e-test-key",
         GOOGLE_PLACES_API_BASE_URL: `http://127.0.0.1:${MOCK_GOOGLE_PORT}`,
+        GOOGLE_PLACES_INCLUDE_DETAILS: "true",
       },
       reuseExistingServer: false,
       timeout: 60_000,

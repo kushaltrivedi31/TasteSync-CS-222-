@@ -48,6 +48,12 @@ test("quiz → confirmed vibe → recommendations → Google restaurant results 
     /^https:\/\/maps\.google\.com\//,
   );
   await expect(panel.getByText(/doesn't guarantee they serve ramen/)).toBeVisible();
+  // The server requests ratings, price level, and hours in this run.
+  await expect(places.first()).toContainText("Rated 4.6/5 from 120 Google ratings");
+  await expect(places.first()).toContainText("Open now");
+  await expect(places.nth(2)).toContainText("Closed now");
+  await places.first().getByText("Opening hours").click();
+  await expect(places.first().getByText("Tuesday: Closed")).toBeVisible();
   await expect(panel.getByLabel("Google Maps")).toBeVisible();
   // No browser key in this run: the map says so and the list still works.
   await expect(panel.getByText(/map preview isn't set up/)).toBeVisible();

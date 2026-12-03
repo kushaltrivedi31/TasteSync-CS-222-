@@ -86,6 +86,12 @@ Priya Agrawal, Ayaan Chawla, Kushal Trivedi, and Vidur Jannapureddy
 - Results appear as accessible, numbered cards (name, address, **Open in Google Maps** link) and
   as numbered markers on a Google Map that fits all results. **Show on map** highlights a card's
   marker and pans to it. Selecting a marker highlights the matching card and moves focus to it.
+- **Optional ratings, price level, and opening hours** (off by default). With
+  `GOOGLE_PLACES_INCLUDE_DETAILS=true`, each card also shows the place's Google rating and number
+  of ratings, its price level (Free, $ to $$$$), whether it was open when you searched, and its
+  hours for the next seven days (expand **Opening hours**). Google can leave any of these out for
+  a place. They bill every search at Google's more expensive Text Search Enterprise SKU (see
+  [Google Maps setup](#google-maps-setup)). The demo list never shows them.
 - When searching near your current location, results and map markers are sorted nearest-first,
   with each place's approximate straight-line distance shown. City searches keep Google's order.
 - The searched food and location are always shown ("3 places from Google Maps near “Chicago,
@@ -126,7 +132,6 @@ Priya Agrawal, Ayaan Chawla, Kushal Trivedi, and Vidur Jannapureddy
 
 - Spotify sign-in, listening data, or music-based mood inference. See
   [Spotify integration](#spotify-integration-not-available) for the specific reasons.
-- Restaurant ratings, hours, or prices.
 - Deployment or production hosting.
 - See the [Phase 2 checklist](#phase-2-checklist).
 
@@ -154,13 +159,14 @@ and backend work together without code changes or CORS setup.
 Copy `.env.example` to `.env` to change ports or turn on Google search. Everything except Google
 search works with no keys at all.
 
-| Variable                   | Default       | Used by                                                                                      |
-| -------------------------- | ------------- | -------------------------------------------------------------------------------------------- |
-| `PORT`                     | `3001`        | Express server, and the Vite proxy target                                                    |
-| `CLIENT_PORT`              | `5173`        | Vite dev and preview server                                                                  |
-| `GOOGLE_PLACES_API_KEY`    | _(unset)_     | **Server only.** Places API (New) Text Search. Without it, Google search shows "not set up". |
-| `VITE_GOOGLE_MAPS_API_KEY` | _(unset)_     | **Public browser key** for the map. Without it, results show as a list only.                 |
-| `VITE_GOOGLE_MAPS_MAP_ID`  | `DEMO_MAP_ID` | Map ID required by Advanced Markers. `DEMO_MAP_ID` is Google's testing ID.                   |
+| Variable                        | Default       | Used by                                                                                         |
+| ------------------------------- | ------------- | ----------------------------------------------------------------------------------------------- |
+| `PORT`                          | `3001`        | Express server, and the Vite proxy target                                                       |
+| `CLIENT_PORT`                   | `5173`        | Vite dev and preview server                                                                     |
+| `GOOGLE_PLACES_API_KEY`         | _(unset)_     | **Server only.** Places API (New) Text Search. Without it, Google search shows "not set up".    |
+| `GOOGLE_PLACES_INCLUDE_DETAILS` | _(unset)_     | **Server only.** `true` adds rating, price level, and hours to Google results (Enterprise SKU). |
+| `VITE_GOOGLE_MAPS_API_KEY`      | _(unset)_     | **Public browser key** for the map. Without it, results show as a list only.                    |
+| `VITE_GOOGLE_MAPS_MAP_ID`       | `DEMO_MAP_ID` | Map ID required by Advanced Markers. `DEMO_MAP_ID` is Google's testing ID.                      |
 
 `.env` is gitignored. Never commit real credentials. Only variables starting with `VITE_` reach
 the browser, so **never** give the server key a `VITE_` name. Restart `npm run dev` after editing
@@ -406,13 +412,23 @@ curl "http://localhost:3001/api/places/search?cuisine=ramen&city=Chicago,%20IL"
 }
 ```
 
+When `GOOGLE_PLACES_INCLUDE_DETAILS=true`, each place can also have `rating` (1.0–5.0, one decimal),
+`ratingCount`, `priceLevel` (`free`, `inexpensive`, `moderate`, `expensive`, or
+`very-expensive`), `openNow` (at the time of the search), and `hours` (Google's lines for the
+next seven days, e.g. `"Monday: 11:00 AM – 9:00 PM"`). Google can leave any of them out, and the
+server drops malformed values instead of the whole place. With the setting off, none of these
+fields are requested or returned.
+
 How the server calls Google:
 
 - `POST https://places.googleapis.com/v1/places:searchText` (Places API **(New)**; the legacy
   Places API can't be enabled for new projects as of October 2026).
 - Field mask `places.id,places.displayName,places.formattedAddress,places.location,places.googleMapsUri`
-  only. These fields are in the Text Search **Pro** SKU. Ratings, hours, phone, and website are
-  deliberately not requested because they move each call to the more expensive Enterprise SKU.
+  by default. These fields are in the Text Search **Pro** SKU.
+- With `GOOGLE_PLACES_INCLUDE_DETAILS=true`, the mask also includes
+  `places.rating,places.userRatingCount,places.priceLevel,places.currentOpeningHours`. Those fields
+  move **every** call to the more expensive Text Search **Enterprise** SKU, so they're opt-in.
+  Phone numbers, websites, and reviews are never requested.
 - `pageSize: 10`, `languageCode: "en"`, an 8-second timeout, and a limit of 20 searches per minute
   per client.
 - City searches put the city in `textQuery`, e.g. "ramen restaurant in Chicago, IL". Location
@@ -671,9 +687,11 @@ labels can change.
 2. **Billing:** link a billing account to the project. Google requires billing for these APIs.
    Text Search Pro (the tier TasteSync uses) listed 5,000 free calls per month, then about
    $32 per 1,000 calls, on the
-   [pricing page](https://developers.google.com/maps/billing-and-pricing/pricing). Check current
-   prices yourself, and set a budget alert under **Billing → Budgets & alerts**. Alerts notify you
-   but don't cap spending.
+   [pricing page](https://developers.google.com/maps/billing-and-pricing/pricing). If you turn
+   on `GOOGLE_PLACES_INCLUDE_DETAILS`, every search is billed as **Text Search Enterprise**
+   instead, which listed 1,000 free calls per month, then about $35 per 1,000 calls (pricing page
+   as read on 2026-12-03). Check current prices yourself, and set a budget alert under
+   **Billing → Budgets & alerts**. Alerts notify you but don't cap spending.
 3. **Enable APIs** (APIs & Services → Library):
    - **Places API (New)**, not the legacy "Places API".
    - **Maps JavaScript API**.
@@ -721,7 +739,9 @@ labels can change.
 - Client tests mock `/api/places/search`, the browser geolocation API, and the Maps JavaScript
   classes (markers, bounds, selection, auth failure).
 - Playwright runs the real Express server against a local mock of the Text Search endpoint
-  (`e2e/mock-google-places.ts`). The map is tested only in its "no browser key" state.
+  (`e2e/mock-google-places.ts`), with `GOOGLE_PLACES_INCLUDE_DETAILS` on. The mock only returns
+  ratings, prices, and hours when the field mask asks for them. The map is tested only in its "no
+  browser key" state.
 
 Things that only a real key can confirm (pending):
 
@@ -735,6 +755,9 @@ Things that only a real key can confirm (pending):
       message. The exact Google error statuses are mapped from documentation and HTTP codes and
       haven't been observed live.
 - [ ] Results for common foods look reasonable (search terms are in `shared/places.ts`).
+- [ ] With `GOOGLE_PLACES_INCLUDE_DETAILS=true`, ratings, price levels, open/closed status, and
+      hours appear and match Google Maps, and the Cloud billing report shows Text Search
+      Enterprise usage (and only Pro usage with the setting off).
 
 ## Known limitations
 
@@ -743,8 +766,10 @@ Things that only a real key can confirm (pending):
 - The demo restaurant list only covers a small, manually checked Champaign-Urbana list, and it can
   go out of date. Champaign and Urbana are treated as one area, and the city aliases are a fixed
   list (nearby towns such as Savoy aren't recognized).
-- Google search is **not verified live** (see above). It returns up to 10 results, with no
-  ratings, hours, or prices. A Google match doesn't mean a place serves the exact dish.
+- Google search is **not verified live** (see above). It returns up to 10 results. Ratings,
+  price levels, and hours appear only when `GOOGLE_PLACES_INCLUDE_DETAILS` is on, "Open now"
+  reflects the moment of the search, and the demo list has none of them. A Google match doesn't
+  mean a place serves the exact dish.
 - Location searches use a fixed 8 km bias around your rounded position. Google may still return
   places outside it.
 - The quiz is a short, team-written food match. Its scoring hasn't been evaluated with users and
