@@ -132,7 +132,8 @@ Priya Agrawal, Ayaan Chawla, Kushal Trivedi, and Vidur Jannapureddy
 
 - Spotify sign-in, listening data, or music-based mood inference. See
   [Spotify integration](#spotify-integration-not-available) for the specific reasons.
-- Deployment or production hosting.
+- A live deployment. TasteSync can run as one production server (see [Deploying](#deploying)),
+  but it isn't hosted anywhere yet.
 - See the [Phase 2 checklist](#phase-2-checklist).
 
 ## Requirements
@@ -167,6 +168,8 @@ search works with no keys at all.
 | `GOOGLE_PLACES_INCLUDE_DETAILS` | _(unset)_     | **Server only.** `true` adds rating, price level, and hours to Google results (Enterprise SKU). |
 | `VITE_GOOGLE_MAPS_API_KEY`      | _(unset)_     | **Public browser key** for the map. Without it, results show as a list only.                    |
 | `VITE_GOOGLE_MAPS_MAP_ID`       | `DEMO_MAP_ID` | Map ID required by Advanced Markers. `DEMO_MAP_ID` is Google's testing ID.                      |
+| `TRUST_PROXY`                   | _(unset)_     | **Server.** Proxies in front of `npm start` (e.g. `1`), so rate limiting sees visitors' IPs.    |
+| `CLIENT_DIST_DIR`               | `client/dist` | **Server.** Where `npm start` finds the built web app. Use an absolute path.                    |
 
 `.env` is gitignored. Never commit real credentials. Only variables starting with `VITE_` reach
 the browser, so **never** give the server key a `VITE_` name. Restart `npm run dev` after editing
@@ -189,7 +192,7 @@ Run these from the repository root.
 | `npm run format:check` | Checks formatting without changing files                               |
 | `npm run typecheck`    | Type-checks the client, server, shared code, and e2e tests             |
 | `npm run build`        | Production build: `server/dist` (compiled JS) and `client/dist`        |
-| `npm start`            | Runs the built API server (run `npm run build` first)                  |
+| `npm start`            | Runs the built API and web app on one port (run `npm run build` first) |
 | `npm run preview`      | Runs the built API and serves the built client (with the `/api` proxy) |
 | `npm run check`        | Lint, format check, typecheck, tests, and build in one go              |
 
@@ -236,6 +239,9 @@ You can also run one workspace's tests, for example `npm test -w server` or `npm
     labeled demo list.
 13. Google search **with keys** (pending live verification): see the checklist in
     [Google verification status](#google-verification-status).
+14. Production build: stop `npm run dev`, run `npm run build` and then `npm start`, and open
+    <http://localhost:3001>. The whole app works from that one server, and opening
+    <http://localhost:3001/any/path> or reloading still shows the app.
 
 ## Architecture
 
@@ -253,8 +259,8 @@ You can also run one workspace's tests, for example `npm test -w server` or `npm
 │   │   ├── restaurants.ts   # Validates restaurant data; city aliases; findRestaurants(cuisine)
 │   │   ├── places.ts        # Google Places Text Search (New): request, timeout, normalization
 │   │   ├── rateLimit.ts     # Small per-client rate limit for /api/places
-│   │   ├── app.ts           # createApp(options): routes, Zod validation, error handling (no listen)
-│   │   └── index.ts         # Reads PORT and GOOGLE_PLACES_API_KEY and starts the server
+│   │   ├── app.ts           # createApp(options): routes, validation, errors, built-client serving (no listen)
+│   │   └── index.ts         # Reads env settings, finds client/dist, and starts the server
 │   └── tests/               # Engine unit tests + Supertest API tests (use the real engine)
 ├── client/                  # React + TypeScript + Vite
 │   ├── src/
@@ -282,6 +288,9 @@ How the pieces fit:
   a lookup fails.
 - `createApp()` is separate from `index.ts`, so the API tests call the app through Supertest
   without opening a port.
+- In development, Vite serves the client and proxies `/api` to Express. In production,
+  `npm start` runs one Express process that serves `/api` and the built client from
+  `client/dist`, so the browser still talks to a single origin.
 
 ## API
 
@@ -759,6 +768,41 @@ Things that only a real key can confirm (pending):
       hours appear and match Google Maps, and the Cloud billing report shows Text Search
       Enterprise usage (and only Pro usage with the setting off).
 
+## Deploying
+
+TasteSync isn't hosted anywhere yet, but it's ready to run as a single Node.js server on any host
+with Node 22.12 or newer (a virtual machine, or a platform that runs `npm` commands). One process
+serves the API under `/api` and the built web app for every other path.
+
+1. **Build-time settings.** `VITE_GOOGLE_MAPS_API_KEY` and `VITE_GOOGLE_MAPS_MAP_ID` are copied
+   into the client when it's built, so set them (in `.env` or the host's build environment)
+   before building. Changing them later needs a rebuild.
+2. **Build:** `npm ci`, then `npm run build`.
+3. **Runtime settings:** `PORT` (most hosts set it for you), `GOOGLE_PLACES_API_KEY`, and
+   optionally `GOOGLE_PLACES_INCLUDE_DETAILS`. If the host puts a load balancer or proxy in
+   front of the app, set `TRUST_PROXY=1`. Otherwise every visitor appears to come from the
+   proxy's IP and they all share one rate limit. Don't set it without a proxy, or clients could
+   fake their IP with an `X-Forwarded-For` header.
+4. **Start:** `npm start`. The log says "TasteSync app and API listening on …" when it found
+   the client build, or "TasteSync API listening on …" when it's serving only the API.
+5. **Check:** `GET /api/health` returns `{"status":"ok"}`, the home page loads, and reloading
+   any page still shows the app.
+6. **Google keys:** add the production origin (for example `https://tastesync.example.com/*`)
+   to the browser key's website restrictions. Restrict the server key to the host's outgoing IP
+   address if it has a fixed one. Many platforms don't, so keep the key's API restriction and
+   the Google Cloud quotas from [Google Maps setup](#google-maps-setup) in place.
+
+Details:
+
+- Files in `client/dist/assets/` have content hashes in their names, so they're cached for a
+  year. `index.html` is sent with `Cache-Control: no-cache`, so a new deploy shows up on the
+  next visit.
+- `npm start` looks for the build in `../client/dist` relative to the `server` folder, which is
+  where npm runs it. If you start the compiled server some other way, set `CLIENT_DIST_DIR` to
+  the build folder's absolute path. `npm run dev` never serves the build; Vite serves the client
+  there, with hot reload.
+- The rate limiter keeps its counts in memory, so run one instance. Restarting resets it.
+
 ## Known limitations
 
 - Recommendations are fixed. Each mood always returns the same three items in the same order,
@@ -776,8 +820,8 @@ Things that only a real key can confirm (pending):
   doesn't measure mood.
 - There is no music integration (see above), saved restaurant search history, or accounts.
   Favorites and recent recommendation sets are stored locally in the browser only.
-- No production hosting is set up. `npm start` serves only the API, and the built client is
-  served by `vite preview` for local checks only.
+- TasteSync isn't hosted anywhere yet. The production server (see [Deploying](#deploying)) has
+  been checked locally and by automated tests, not on a real host.
 - The Playwright tests cover the main flows and keyboard-only mood selection in Chromium, with
   mocked Google responses and no real map. Network and server error states are covered by
   component tests with mocked HTTP.
