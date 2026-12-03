@@ -1068,6 +1068,43 @@ button {
   color: var(--color-surface);
 }
 
+.place-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  color: var(--color-text-muted);
+  font-size: 0.9375rem;
+}
+
+.place-open,
+.place-closed {
+  font-weight: 700;
+}
+
+.place-open {
+  color: var(--color-success-text);
+}
+
+.place-closed {
+  color: var(--color-error);
+}
+
+.place-hours {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.place-hours summary {
+  cursor: pointer;
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.place-hours ul {
+  margin: var(--space-1) 0 0;
+  padding-left: var(--space-5);
+}
+
 .place-actions {
   display: flex;
   flex-wrap: wrap;

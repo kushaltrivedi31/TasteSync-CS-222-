@@ -6,6 +6,7 @@ import {
   NEARBY_RADIUS_METERS,
   type Place,
   type PlaceSearchResponse,
+  type PriceLevel,
 } from "../../shared/places.js";
 import type { CuisineTag } from "../../shared/restaurants.js";
 
@@ -26,6 +27,23 @@ export const PLACES_FIELD_MASK = [
   "places.googleMapsUri",
 ].join(",");
 
+/**
+ * Optional extra fields (rating, price level, opening hours). Requesting any
+ * of them bills every search at the Text Search Enterprise SKU instead of Pro,
+ * so they are only sent when the server is configured with includeDetails.
+ */
+export const PLACES_DETAIL_FIELDS = [
+  "places.rating",
+  "places.userRatingCount",
+  "places.priceLevel",
+  "places.currentOpeningHours",
+].join(",");
+
+/** The field mask for a search, with or without the optional detail fields. */
+export function placesFieldMask(includeDetails = false): string {
+  return includeDetails ? `${PLACES_FIELD_MASK},${PLACES_DETAIL_FIELDS}` : PLACES_FIELD_MASK;
+}
+
 export const PLACES_TIMEOUT_MS = 8000;
 
 export type PlaceSearchArea =
@@ -37,6 +55,8 @@ export interface PlacesConfig {
   baseUrl?: string;
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
+  /** Also request rating, price level, and opening hours (Text Search Enterprise SKU). */
+  includeDetails?: boolean;
 }
 
 /** A failure the API route turns into a JSON error response. */
@@ -92,9 +112,61 @@ const googlePlaceSchema = z.object({
     .object({ latitude: z.number().optional(), longitude: z.number().optional() })
     .optional(),
   googleMapsUri: z.string().optional(),
+  // Optional details are checked one by one in placeDetails(), so a bad value
+  // drops only that detail, never the whole place.
+  rating: z.unknown().optional(),
+  userRatingCount: z.unknown().optional(),
+  priceLevel: z.unknown().optional(),
+  currentOpeningHours: z.unknown().optional(),
 });
 
 const googleResponseSchema = z.object({ places: z.array(z.unknown()).optional() });
+
+const openingHoursSchema = z.object({
+  openNow: z.boolean().optional(),
+  weekdayDescriptions: z.array(z.string()).optional(),
+});
+
+/** Google's priceLevel enum values. PRICE_LEVEL_UNSPECIFIED is left out on purpose. */
+const GOOGLE_PRICE_LEVELS: Record<string, PriceLevel> = {
+  PRICE_LEVEL_FREE: "free",
+  PRICE_LEVEL_INEXPENSIVE: "inexpensive",
+  PRICE_LEVEL_MODERATE: "moderate",
+  PRICE_LEVEL_EXPENSIVE: "expensive",
+  PRICE_LEVEL_VERY_EXPENSIVE: "very-expensive",
+};
+
+type PlaceDetails = Pick<Place, "rating" | "ratingCount" | "priceLevel" | "openNow" | "hours">;
+
+/** Keeps only well-formed optional details from one Google place. */
+function placeDetails(raw: {
+  rating?: unknown;
+  userRatingCount?: unknown;
+  priceLevel?: unknown;
+  currentOpeningHours?: unknown;
+}): PlaceDetails {
+  const details: PlaceDetails = {};
+  if (typeof raw.rating === "number" && raw.rating >= 1 && raw.rating <= 5) {
+    details.rating = Math.round(raw.rating * 10) / 10;
+    const count = raw.userRatingCount;
+    if (typeof count === "number" && Number.isInteger(count) && count > 0) {
+      details.ratingCount = count;
+    }
+  }
+  if (typeof raw.priceLevel === "string" && Object.hasOwn(GOOGLE_PRICE_LEVELS, raw.priceLevel)) {
+    details.priceLevel = GOOGLE_PRICE_LEVELS[raw.priceLevel];
+  }
+  const hours = openingHoursSchema.safeParse(raw.currentOpeningHours);
+  if (hours.success) {
+    if (hours.data.openNow !== undefined) details.openNow = hours.data.openNow;
+    const lines = (hours.data.weekdayDescriptions ?? [])
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0)
+      .slice(0, 7);
+    if (lines.length > 0) details.hours = lines;
+  }
+  return details;
+}
 
 function isGoogleMapsUrl(value: string): boolean {
   try {
@@ -121,9 +193,10 @@ export function placeSearchUrl(name: string, placeId: string): string {
 /**
  * Converts Google's response into TasteSync's Place shape. Places without an
  * id, name, or valid coordinates are dropped (they can't be shown on the map),
- * duplicates are removed, and the list is capped.
+ * duplicates are removed, and the list is capped. Optional details are kept
+ * only when includeDetails is true.
  */
-export function normalizePlaces(data: unknown): Place[] {
+export function normalizePlaces(data: unknown, includeDetails = false): Place[] {
   const parsed = googleResponseSchema.safeParse(data);
   if (!parsed.success) {
     throw new PlacesError("PLACES_PROVIDER_ERROR", 502, "Google returned an unexpected response.");
@@ -148,6 +221,7 @@ export function normalizePlaces(data: unknown): Place[] {
       location: { lat, lng },
       googleMapsUri:
         googleMapsUri && isGoogleMapsUrl(googleMapsUri) ? googleMapsUri : placeSearchUrl(name, id),
+      ...(includeDetails ? placeDetails(result.data) : {}),
     });
     if (places.length >= MAX_PLACE_RESULTS) break;
   }
@@ -198,7 +272,7 @@ export async function searchPlaces(
       headers: {
         "Content-Type": "application/json",
         "X-Goog-Api-Key": config.apiKey,
-        "X-Goog-FieldMask": PLACES_FIELD_MASK,
+        "X-Goog-FieldMask": placesFieldMask(config.includeDetails),
       },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(config.timeoutMs ?? PLACES_TIMEOUT_MS),
@@ -239,6 +313,6 @@ export async function searchPlaces(
       area.kind === "city"
         ? { kind: "city", city: area.city }
         : { kind: "coordinates", label: "your current location" },
-    places: normalizePlaces(data),
+    places: normalizePlaces(data, config.includeDetails),
   };
 }

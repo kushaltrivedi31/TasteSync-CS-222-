@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, type Ref } from "react";
-import type { PlaceSearchResponse } from "../../../shared/places";
+import type { Place, PlaceSearchResponse } from "../../../shared/places";
 import { DEMO_AREA, type RestaurantSearchResponse } from "../../../shared/restaurants";
+import { formatRating, hasPlaceDetails, priceLabel, priceSymbol } from "../placeDetails";
 import { distanceInKilometers, formatDistance, sortPlacesByDistance } from "../restaurantDistance";
 import {
   sameWhere,
@@ -67,6 +68,46 @@ function GoogleMapsAttribution() {
         Google Maps
       </span>
     </p>
+  );
+}
+
+/** Rating, price level, open status, and hours, when Google sent them. */
+function PlaceDetails({ place }: { place: Place }) {
+  const hasSummary =
+    place.rating !== undefined || place.priceLevel !== undefined || place.openNow !== undefined;
+  return (
+    <>
+      {hasSummary && (
+        <p className="place-details">
+          {place.rating !== undefined && (
+            <span>{formatRating(place.rating, place.ratingCount)}</span>
+          )}
+          {place.priceLevel !== undefined && (
+            <span>
+              <span aria-hidden="true">{priceSymbol(place.priceLevel)}</span>
+              <span className="visually-hidden">Price level: {priceLabel(place.priceLevel)}</span>
+            </span>
+          )}
+          {place.openNow !== undefined && (
+            <span className={place.openNow ? "place-open" : "place-closed"}>
+              {place.openNow ? "Open now" : "Closed now"}
+            </span>
+          )}
+        </p>
+      )}
+      {place.hours && place.hours.length > 0 && (
+        <details className="place-hours">
+          <summary>
+            Opening hours<span className="visually-hidden"> for {place.name}</span>
+          </summary>
+          <ul>
+            {place.hours.map((line, index) => (
+              <li key={`${index}-${line}`}>{line}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </>
   );
 }
 
@@ -160,6 +201,7 @@ function GoogleResults({
                   Approx. {formatDistance(distanceInKilometers(origin, place.location))} away
                 </p>
               )}
+              <PlaceDetails place={place} />
               <div className="place-actions">
                 <a
                   className="place-link"
@@ -191,6 +233,8 @@ function GoogleResults({
       <p className="restaurant-footnote">
         These places matched a Google Maps search for “{data.query}”. A match doesn&apos;t guarantee
         they serve {foodName.toLowerCase()}, so check the menu before you go.
+        {places.some(hasPlaceDetails) &&
+          " Ratings, prices, and hours are Google's as of this search and can change."}
       </p>
       <GoogleMapsAttribution />
     </>

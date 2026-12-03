@@ -5,7 +5,7 @@ import type {
   RecommendationResponse,
 } from "../../shared/moods";
 import { isDietaryOption } from "../../shared/moods";
-import type { Place, PlaceSearchResponse } from "../../shared/places";
+import { isPriceLevel, type Place, type PlaceSearchResponse } from "../../shared/places";
 import {
   DEMO_AREA,
   type CuisineTag,
@@ -220,7 +220,14 @@ function isPlace(value: unknown): value is Place {
     typeof p.googleMapsUri === "string" &&
     p.googleMapsUri.startsWith("https://") &&
     typeof p.location?.lat === "number" &&
-    typeof p.location.lng === "number"
+    typeof p.location.lng === "number" &&
+    // Optional details (only sent when the server has them turned on).
+    (p.rating === undefined || typeof p.rating === "number") &&
+    (p.ratingCount === undefined || typeof p.ratingCount === "number") &&
+    (p.priceLevel === undefined || isPriceLevel(p.priceLevel)) &&
+    (p.openNow === undefined || typeof p.openNow === "boolean") &&
+    (p.hours === undefined ||
+      (Array.isArray(p.hours) && p.hours.every((line) => typeof line === "string")))
   );
 }
 
