@@ -89,15 +89,17 @@ describe("normalizePlaces", () => {
   });
 
   it("fills a missing address and replaces missing or non-Google links", () => {
-    const [noAddress, badLink] = normalizePlaces({
+    const [noAddress, badLink, malformed] = normalizePlaces({
       places: [
         googlePlace(1, { formattedAddress: undefined, googleMapsUri: undefined }),
         googlePlace(2, { googleMapsUri: "https://evil.example.com/maps" }),
+        googlePlace(3, { googleMapsUri: "not a url at all" }),
       ],
     });
     expect(noAddress!.address).toBe("Address not provided");
     expect(noAddress!.googleMapsUri).toBe(placeSearchUrl("Place 1", "place-1"));
     expect(badLink!.googleMapsUri).toBe(placeSearchUrl("Place 2", "place-2"));
+    expect(malformed!.googleMapsUri).toBe(placeSearchUrl("Place 3", "place-3"));
     expect(placeSearchUrl("A & B", "abc")).toBe(
       "https://www.google.com/maps/search/?api=1&query=A+%26+B&query_place_id=abc",
     );

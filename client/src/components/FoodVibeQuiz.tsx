@@ -1,20 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { MOOD_DETAILS, type Mood, type MoodSource } from "../../../shared/moods";
-import {
-  QUIZ_QUESTIONS,
-  joinReasons,
-  scoreQuiz,
-  type QuizAnswers,
-  type QuizResult,
-} from "../quiz/foodVibeQuiz";
-import { MoodPicker } from "./MoodPicker";
+import { MOOD_DETAILS, type Mood } from "../../../shared/moods";
+import { QUIZ_QUESTIONS, scoreQuiz, type QuizAnswers, type QuizResult } from "../quiz/foodVibeQuiz";
+import { SuggestionResult, type SuggestionConfirmation } from "./SuggestionResult";
 
-export interface QuizConfirmation {
-  mood: Mood;
-  /** "quiz" if the suggestion was confirmed as-is, "manual" if the user changed it. */
-  source: MoodSource;
-  suggestedMood: Mood;
-}
+/** "quiz" if the suggestion was confirmed as-is, "manual" if the user changed it. */
+export type QuizConfirmation = SuggestionConfirmation;
 
 interface FoodVibeQuizProps {
   onConfirm: (confirmation: QuizConfirmation) => void;
@@ -38,8 +28,8 @@ export function FoodVibeQuiz({ onConfirm, isLoading = false }: FoodVibeQuizProps
   const [answers, setAnswers] = useState<QuizAnswers>({});
   const [result, setResult] = useState<QuizResult | null>(null);
   const [showAnswerError, setShowAnswerError] = useState(false);
-  const [changing, setChanging] = useState(false);
-  const [chosenMood, setChosenMood] = useState<Mood | null>(null);
+  // Increments for each new result so the result view starts fresh.
+  const [attempt, setAttempt] = useState(0);
 
   const headingRef = useRef<HTMLHeadingElement>(null);
   const hasInteracted = useRef(false);
@@ -69,10 +59,8 @@ export function FoodVibeQuiz({ onConfirm, isLoading = false }: FoodVibeQuizProps
       if (step < TOTAL - 1) {
         setStep(step + 1);
       } else {
-        const scored = scoreQuiz(answers);
-        setResult(scored);
-        setChosenMood(scored.mood);
-        setChanging(false);
+        setResult(scoreQuiz(answers));
+        setAttempt((n) => n + 1);
       }
     });
   }
@@ -95,87 +83,33 @@ export function FoodVibeQuiz({ onConfirm, isLoading = false }: FoodVibeQuizProps
       setResult(null);
       setStep(0);
       setShowAnswerError(false);
-      setChanging(false);
-      setChosenMood(null);
     });
   }
 
   if (result) {
-    const finalMood = chosenMood ?? result.mood;
-    const changed = finalMood !== result.mood;
-    const decidingQuestion = QUIZ_QUESTIONS.find((q) => q.id === result.tieBreak?.decidedBy);
-
     return (
-      <div className="quiz">
-        <p className="quiz-progress-text">Quiz complete</p>
-        <h3 ref={headingRef} tabIndex={-1} className="quiz-heading">
-          Your food vibe: {label(result.mood)}
-        </h3>
-        <p className="quiz-explanation">
-          We matched you to <strong>{label(result.mood)}</strong> because you{" "}
-          {joinReasons(result.reasons)}.
-        </p>
-        {result.tieBreak && (
-          <p className="quiz-tiebreak">
-            {result.tieBreak.tiedMoods.map(label).join(" and ")} scored the same.{" "}
-            {decidingQuestion
-              ? `Your answer to “${decidingQuestion.prompt}” settled it.`
-              : "We used TasteSync's standard mood order to settle it."}
-          </p>
-        )}
-        <p className="quiz-disclaimer">
-          This is a playful food match based on your answers, not a read on how you actually feel.
-          Change it if it doesn&apos;t fit.
-        </p>
-
-        {changing && (
-          <MoodPicker
-            idPrefix="quiz-mood"
-            legend="Pick a different vibe"
-            selectedMood={finalMood}
-            onChange={setChosenMood}
-          />
-        )}
-
-        {changed && (
-          <p className="selection-note">
-            Suggested: <strong>{label(result.mood)}</strong> · You picked:{" "}
-            <strong>{label(finalMood)}</strong>
-          </p>
-        )}
-
-        <div className="actions">
-          <button
-            type="button"
-            className="button button-primary"
-            disabled={isLoading}
-            onClick={() =>
-              onConfirm({
-                mood: finalMood,
-                source: changed ? "manual" : "quiz",
-                suggestedMood: result.mood,
-              })
-            }
-          >
-            {isLoading ? "Finding food…" : `Get ${label(finalMood)} food ideas`}
-          </button>
-          {!changing && (
-            <button
-              type="button"
-              className="button button-secondary"
-              onClick={() => setChanging(true)}
-            >
-              Choose a different vibe
-            </button>
-          )}
-          <button type="button" className="button button-secondary" onClick={handleBack}>
-            Back to my answers
-          </button>
-          <button type="button" className="button button-text" onClick={handleRestart}>
-            Restart quiz
-          </button>
-        </div>
-      </div>
+      <SuggestionResult
+        key={attempt}
+        result={result}
+        questions={QUIZ_QUESTIONS}
+        confirmedSource="quiz"
+        doneText="Quiz complete"
+        heading={`Your food vibe: ${label(result.mood)}`}
+        explanationLead="We matched you to"
+        disclaimer={
+          <>
+            This is a playful food match based on your answers, not a read on how you actually feel.
+            Change it if it doesn&apos;t fit.
+          </>
+        }
+        pickerIdPrefix="quiz-mood"
+        isLoading={isLoading}
+        headingRef={headingRef}
+        onConfirm={onConfirm}
+        onBack={handleBack}
+        onRestart={handleRestart}
+        restartLabel="Restart quiz"
+      />
     );
   }
 

@@ -8,6 +8,8 @@ test("choose a mood and get recommendations using only the keyboard", async ({ p
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: /find your food vibe/i })).toBeFocused();
   await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: /bring your spotify playlist/i })).toBeFocused();
+  await page.keyboard.press("Tab");
 
   const upbeat = page.getByRole("radio", { name: "Upbeat" });
   const calm = page.getByRole("radio", { name: "Calm" });
@@ -36,11 +38,6 @@ test("pick a mood, get recommendations from the real API, then change the mood",
   await page.goto("/");
 
   await expect(page.getByRole("heading", { level: 1 })).toContainText("how you feel");
-
-  // Spotify-based mood suggestions are not implemented; the page says so and offers no connect button.
-  const spotifyNote = page.getByRole("complementary", { name: "Music-based mood suggestions" });
-  await expect(spotifyNote).toContainText("Not available");
-  await expect(spotifyNote.getByRole("button")).toHaveCount(0);
 
   // Asking without a mood shows a validation message.
   await page.getByRole("button", { name: "Get recommendations" }).click();

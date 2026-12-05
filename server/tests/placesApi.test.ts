@@ -215,6 +215,32 @@ describe("GET /api/places/search", () => {
   });
 });
 
+describe("unexpected failures", () => {
+  it("returns a generic 500 without leaking the error", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const broken = {
+      json: async () => ({}),
+      get ok(): boolean {
+        throw new Error("internal detail: server-secret");
+      },
+    } as unknown as Response;
+    const { app } = appWithGoogle(async () => broken);
+
+    const res = await request(app)
+      .get("/api/places/search")
+      .query({ cuisine: "ramen", city: "Chicago" });
+
+    expect(res.status).toBe(500);
+    expect(errorOf(res.body)).toEqual({
+      code: "INTERNAL_ERROR",
+      message: "Something went wrong on the server",
+    });
+    expect(JSON.stringify(res.body)).not.toContain("server-secret");
+    expect(consoleError).toHaveBeenCalled();
+    consoleError.mockRestore();
+  });
+});
+
 describe("POST /api/recommendations source", () => {
   const app = createApp();
 
@@ -229,6 +255,30 @@ describe("POST /api/recommendations source", () => {
       .send({ mood: "calm", source: "quiz" });
     expect(res.status).toBe(200);
     expect(res.body.source).toBe("quiz");
+  });
+
+  it("echoes a playlist source (the user's own playlist description)", async () => {
+    const res = await request(app)
+      .post("/api/recommendations")
+      .send({ mood: "adventurous", source: "playlist" });
+    expect(res.status).toBe(200);
+    expect(res.body.mood).toBe("adventurous");
+    expect(res.body.source).toBe("playlist");
+    expect(res.body.recommendations).toHaveLength(3);
+  });
+
+  it("bases playlist recommendations on the mood only, ignoring any extra fields", async () => {
+    const withExtra = await request(app).post("/api/recommendations").send({
+      mood: "calm",
+      source: "playlist",
+      playlistUrl: "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M",
+    });
+    const plain = await request(app)
+      .post("/api/recommendations")
+      .send({ mood: "calm", source: "playlist" });
+    expect(withExtra.status).toBe(200);
+    expect(withExtra.body).toEqual(plain.body);
+    expect(JSON.stringify(withExtra.body)).not.toContain("spotify");
   });
 
   it("rejects an unknown source", async () => {

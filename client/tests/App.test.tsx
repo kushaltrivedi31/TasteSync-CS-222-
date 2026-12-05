@@ -77,7 +77,9 @@ describe("App", () => {
       expect(screen.getByRole("radio", { name: label })).not.toBeChecked();
     }
     expect(screen.getAllByRole("radio")).toHaveLength(MOODS.length);
-    expect(screen.getByText(/choose a mood or finish the quiz above/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/choose a mood, finish the quiz, or describe a playlist above/i),
+    ).toBeInTheDocument();
   });
 
   it("asks for a mood instead of calling the API when none is selected", async () => {
@@ -224,10 +226,12 @@ describe("App", () => {
     const user = userEvent.setup();
     render(<App />);
 
-    // Tab past the two "How do you want to start?" choices into the mood group.
+    // Tab past the three "How do you want to start?" choices into the mood group.
     await user.tab();
     expect(screen.getByRole("button", { name: /pick your mood/i })).toHaveFocus();
     await user.tab();
+    await user.tab();
+    expect(screen.getByRole("button", { name: /bring your spotify playlist/i })).toHaveFocus();
     await user.tab();
     expect(screen.getByRole("radio", { name: "Upbeat" })).toHaveFocus();
     await user.keyboard("[Space]");

@@ -11,11 +11,13 @@ import {
 } from "../../shared/moods";
 import { DEFAULT_CITY_INPUT, DEMO_AREA } from "../../shared/restaurants";
 import { RecommendationError, fetchRecommendations } from "./api";
-import { FoodVibeQuiz, type QuizConfirmation } from "./components/FoodVibeQuiz";
+import { FoodVibeQuiz } from "./components/FoodVibeQuiz";
 import { MoodPicker } from "./components/MoodPicker";
+import { PlaylistVibe } from "./components/PlaylistVibe";
 import { RecommendationList } from "./components/RecommendationList";
 import { RestaurantPanel } from "./components/RestaurantPanel";
 import { SpotifyUnavailableNotice } from "./components/SpotifyUnavailableNotice";
+import type { SuggestionConfirmation } from "./components/SuggestionResult";
 import { LocationError, getCurrentLocation } from "./geolocation";
 import { loadFavoriteRecommendations, saveFavoriteRecommendations } from "./favoritesStorage";
 import { loadSelectedMood, saveSelectedMood } from "./moodStorage";
@@ -26,12 +28,15 @@ import {
 } from "./recommendationHistory";
 import { useRestaurantSearch, type RestaurantWhere } from "./useRestaurantSearch";
 
+/** Which guided flow suggested a mood. */
+type SuggestionFlow = "quiz" | "playlist";
+
 /** How the mood for a request was chosen. */
 interface MoodChoice {
   mood: Mood;
   source: MoodSource;
-  /** Set when the choice came from the quiz (confirmed or changed). */
-  quizSuggestion?: Mood;
+  /** Set when the quiz or the playlist questions suggested a mood (confirmed or changed). */
+  suggestion?: { mood: Mood; from: SuggestionFlow };
 }
 
 /**
@@ -45,7 +50,7 @@ type RequestState =
   | { status: "success"; choice: MoodChoice; result: RecommendationResponse }
   | { status: "error"; choice: MoodChoice; message: string };
 
-type StartMode = "manual" | "quiz";
+type StartMode = "manual" | SuggestionFlow;
 type RestaurantSource = "google" | "demo";
 
 const VALIDATION_ERROR_ID = "mood-error";
@@ -57,8 +62,10 @@ function moodLabel(mood: Mood): string {
 
 function sourceTag(choice: MoodChoice): string {
   if (choice.source === "quiz") return "Mood from the food vibe quiz";
-  if (choice.quizSuggestion) {
-    return `Mood chosen manually (quiz suggested ${moodLabel(choice.quizSuggestion)})`;
+  if (choice.source === "playlist") return "Mood from how you described your playlist";
+  if (choice.suggestion) {
+    const suggester = choice.suggestion.from === "quiz" ? "quiz" : "playlist answers";
+    return `Mood chosen manually (${suggester} suggested ${moodLabel(choice.suggestion.mood)})`;
   }
   return "Mood chosen manually";
 }
@@ -176,9 +183,12 @@ export function App() {
     setShowValidation(false);
   }
 
-  function handleQuizConfirm({ mood, source, suggestedMood }: QuizConfirmation) {
-    // Quiz choices are never saved as the remembered manual mood.
-    void loadRecommendations({ mood, source, quizSuggestion: suggestedMood });
+  function handleSuggestionConfirm(
+    from: SuggestionFlow,
+    { mood, source, suggestedMood }: SuggestionConfirmation,
+  ) {
+    // Quiz and playlist choices are never saved as the remembered manual mood.
+    void loadRecommendations({ mood, source, suggestion: { mood: suggestedMood, from } });
   }
 
   function chooseDifferentMood() {
@@ -261,7 +271,8 @@ export function App() {
     selectedMood !== activeChoice.mood;
   const isLoading = request.status === "loading";
   const isLoadingSelected =
-    isLoading && request.choice.source === "manual" && request.choice.mood === selectedMood;
+    isLoading && request.choice.suggestion === undefined && request.choice.mood === selectedMood;
+  const loadingFlow = isLoading ? request.choice.suggestion?.from : undefined;
   const nearMeActive = restaurantSource === "google" && searchNearMe && position !== null;
 
   return (
@@ -272,9 +283,9 @@ export function App() {
         </p>
         <h1 className="headline">Not sure what to eat? Start with how you feel.</h1>
         <p className="intro">
-          Pick your mood, or take a quick music quiz to find your food vibe. TasteSync suggests
-          three kinds of food that fit, with a quick reason for each. They&apos;re curated ideas to
-          help you decide faster, not nutrition advice.
+          Pick your mood, take a quick music quiz, or describe a Spotify playlist to find your food
+          vibe. TasteSync suggests three kinds of food that fit, with a quick reason for each.
+          They&apos;re curated ideas to help you decide faster, not nutrition advice.
         </p>
       </header>
 
@@ -304,6 +315,17 @@ export function App() {
                 Answer five quick music questions and we&apos;ll suggest one.
               </span>
             </button>
+            <button
+              type="button"
+              className="start-choice"
+              aria-pressed={mode === "playlist"}
+              onClick={() => setMode("playlist")}
+            >
+              <span className="start-choice-title">Bring your Spotify playlist</span>
+              <span className="start-choice-text">
+                Share a playlist link and describe it in three quick questions.
+              </span>
+            </button>
           </div>
 
           <div className="start-panel" hidden={mode !== "manual"}>
@@ -329,15 +351,23 @@ export function App() {
                 </button>
               </div>
             </form>
-            <SpotifyUnavailableNotice />
           </div>
 
           <div className="start-panel" hidden={mode !== "quiz"}>
             <h3 className="visually-hidden">Food vibe quiz</h3>
             <FoodVibeQuiz
-              onConfirm={handleQuizConfirm}
-              isLoading={isLoading && request.choice.quizSuggestion !== undefined}
+              onConfirm={(confirmation) => handleSuggestionConfirm("quiz", confirmation)}
+              isLoading={loadingFlow === "quiz"}
             />
+          </div>
+
+          <div className="start-panel" hidden={mode !== "playlist"}>
+            <h3 className="visually-hidden">Bring your Spotify playlist</h3>
+            <PlaylistVibe
+              onConfirm={(confirmation) => handleSuggestionConfirm("playlist", confirmation)}
+              isLoading={loadingFlow === "playlist"}
+            />
+            <SpotifyUnavailableNotice />
           </div>
         </section>
 
@@ -351,7 +381,8 @@ export function App() {
           <div role="status" className="status-region">
             {request.status === "idle" && (
               <p className="placeholder">
-                Choose a mood or finish the quiz above to see three food ideas.
+                Choose a mood, finish the quiz, or describe a playlist above to see three food
+                ideas.
               </p>
             )}
 
@@ -589,10 +620,10 @@ export function App() {
 
       <footer className="site-footer">
         <p>
-          Mood-to-food pairings and the food vibe quiz are curated, playful design choices, not
-          scientific findings or medical, nutritional, or psychological advice. Restaurant results
-          come from Google Maps when it&apos;s set up, or from a labeled {DEMO_AREA.name} demo list
-          that may be out of date.
+          Mood-to-food pairings, the food vibe quiz, and the playlist questions are curated, playful
+          design choices, not scientific findings or medical, nutritional, or psychological advice.
+          Restaurant results come from Google Maps when it&apos;s set up, or from a labeled{" "}
+          {DEMO_AREA.name} demo list that may be out of date.
         </p>
       </footer>
     </div>

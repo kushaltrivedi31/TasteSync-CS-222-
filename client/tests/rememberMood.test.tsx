@@ -19,7 +19,9 @@ describe("remembering the selected mood", () => {
 
     expect(screen.getByRole("radio", { name: "Stressed" })).toBeChecked();
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(screen.getByText(/choose a mood or finish the quiz above/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/choose a mood, finish the quiz, or describe a playlist above/i),
+    ).toBeInTheDocument();
   });
 
   it("saves the selection whenever it changes", async () => {

@@ -1,22 +1,27 @@
 /**
- * Explains why TasteSync does not suggest a mood from Spotify listening data.
- * This is deliberately informational only: there is no connect button, because
- * the integration is not implemented (see "Spotify integration" in README.md).
+ * Separates what TasteSync supports (showing a playlist you share and scoring
+ * how you describe it) from what it doesn't do: automatically reading or
+ * analyzing Spotify listening data to infer a mood. There is no connect button
+ * because no Spotify account access is implemented (see README.md, "Spotify").
  */
 export function SpotifyUnavailableNotice() {
   return (
     <aside className="integration-note" aria-labelledby="spotify-note-title">
       <div className="integration-note-header">
-        <h3 id="spotify-note-title" className="integration-note-title">
-          Music-based mood suggestions
-        </h3>
+        <h4 id="spotify-note-title" className="integration-note-title">
+          Automatic Spotify mood detection
+        </h4>
         <span className="status-pill">Not available</span>
       </div>
       <p>
-        TasteSync doesn&apos;t guess your mood from Spotify. Spotify&apos;s Developer Policy
-        doesn&apos;t allow apps to analyze listening data to build a picture of a user, and the
-        audio details that could make a guess meaningful aren&apos;t available to new apps. Your
-        mood always comes from what you choose above.
+        TasteSync doesn&apos;t connect to your Spotify account, read your tracks or listening
+        history, or guess your mood from music. Spotify&apos;s Developer Policy doesn&apos;t allow
+        apps to analyze Spotify content to build a picture of a user, and the audio details that
+        could make a guess meaningful aren&apos;t available to new apps.
+      </p>
+      <p>
+        What you can do instead is above: share a playlist to play it here and describe it yourself.
+        Your answers, not the music, decide the suggestion.
       </p>
       <p className="integration-note-source">
         Source:{" "}
