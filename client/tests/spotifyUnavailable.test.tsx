@@ -5,10 +5,6 @@ import type { RecommendationResponse } from "../../shared/moods";
 import { App } from "../src/App";
 import { SELECTED_MOOD_STORAGE_KEY } from "../src/moodStorage";
 
-function note() {
-  return screen.getByRole("complementary", { name: "Music-based mood suggestions" });
-}
-
 const UPBEAT: RecommendationResponse = {
   mood: "upbeat",
   source: "manual",
@@ -20,25 +16,39 @@ const UPBEAT: RecommendationResponse = {
   })),
 };
 
-describe("Spotify mood suggestions (unavailable)", () => {
-  it("explains honestly that music-based moods are not available", () => {
+async function openPlaylistMode() {
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(screen.getByRole("button", { name: /bring your spotify playlist/i }));
+  return user;
+}
+
+function note() {
+  return screen.getByRole("complementary", { name: "Automatic Spotify mood detection" });
+}
+
+describe("automatic Spotify mood detection (unavailable)", () => {
+  it("explains that automatic analysis is unavailable and points to the supported playlist flow", async () => {
     vi.stubGlobal("fetch", vi.fn());
-    render(<App />);
+    await openPlaylistMode();
 
     expect(within(note()).getByText("Not available")).toBeInTheDocument();
-    expect(note()).toHaveTextContent(/doesn't guess your mood from spotify/i);
-    expect(note()).toHaveTextContent(/developer policy/i);
+    expect(note()).toHaveTextContent(/doesn't connect to your spotify account/i);
+    expect(note()).toHaveTextContent(/guess your mood from music/i);
+    expect(note()).toHaveTextContent(/share a playlist to play it here and describe it yourself/i);
     const link = within(note()).getByRole("link", { name: /spotify developer policy/i });
     expect(link).toHaveAttribute("href", "https://developer.spotify.com/policy");
   });
 
-  it("offers no connect action and makes no Spotify requests", () => {
+  it("offers no account connection and makes no requests", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
-    render(<App />);
+    await openPlaylistMode();
 
     expect(within(note()).queryByRole("button")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /spotify|connect/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /connect|log ?in|sign ?in/i }),
+    ).not.toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

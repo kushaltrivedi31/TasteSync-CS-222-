@@ -25,11 +25,12 @@ export function isMood(value: unknown): value is Mood {
 }
 
 /**
- * Where the mood came from: picked directly ("manual"), or suggested by the
- * food vibe quiz and confirmed unchanged ("quiz"). If someone changes the quiz
- * suggestion, the mood they pick counts as "manual".
+ * Where the mood came from: picked directly ("manual"), suggested by the food
+ * vibe quiz and confirmed unchanged ("quiz"), or suggested from the user's own
+ * description of a Spotify playlist and confirmed unchanged ("playlist"). If
+ * someone changes a suggestion, the mood they pick counts as "manual".
  */
-export const MOOD_SOURCES = ["manual", "quiz"] as const;
+export const MOOD_SOURCES = ["manual", "quiz", "playlist"] as const;
 
 export type MoodSource = (typeof MOOD_SOURCES)[number];
 

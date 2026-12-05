@@ -24,6 +24,17 @@ export default defineConfig(({ mode }) => {
       environment: "jsdom",
       include: ["tests/**/*.test.{ts,tsx}"],
       setupFiles: ["tests/setup.ts"],
+      coverage: {
+        provider: "v8",
+        // Every client source file counts, including ones no test imports,
+        // plus the shared logic the client uses.
+        include: ["src/**/*.{ts,tsx}", "../shared/**/*.ts"],
+        // Only entry-point wiring and type declarations are left out.
+        exclude: ["src/main.tsx", "**/*.d.ts"],
+        allowExternal: true,
+        reporter: ["text", "html", "json-summary", "lcov"],
+        thresholds: { lines: 80, branches: 70 },
+      },
     },
   };
 });

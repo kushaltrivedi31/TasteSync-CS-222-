@@ -1,24 +1,31 @@
 # TasteSync
 
 TasteSync helps college students decide what to eat based on their mood. Pick one of five moods,
-or take a short music quiz to find your "food vibe". TasteSync suggests three kinds of food or
-cuisine, each with a short reason it fits, and then finds restaurants for them.
+take a short music quiz, or bring a Spotify playlist and describe it in three quick questions to
+find your "food vibe". TasteSync suggests three kinds of food or cuisine, each with a short reason
+it fits, and then finds restaurants for them.
 
-**Flow:** pick a mood _or_ take the music quiz → see a suggested food vibe → confirm or change it →
-get food recommendations → find restaurants for one of them (Google Maps search with a map, or
-the labeled Champaign-Urbana demo list).
+**Flow:** pick a mood _or_ take the music quiz _or_ describe your Spotify playlist → see a
+suggested food vibe → confirm or change it → get food recommendations → find restaurants for one
+of them (Google Maps search with a map, or the labeled Champaign-Urbana demo list).
+
+Submission documents: [demo walkthrough](docs/demo-walkthrough.md),
+[acceptance checklist](docs/acceptance-checklist.md), and
+[usability study sheet](docs/usability-study.md).
 
 The mood-to-food pairings are **curated design choices** written by the team. They are not
 scientific findings and are not medical or nutritional advice.
 
 CS 222 project. **Current status:** Phase 1 (manual mood → food recommendations) is done. From
-Phase 2, the **food vibe quiz**, **Google restaurant search with a map** (with optional ratings,
-price levels, and hours), and the labeled **Champaign-Urbana demo list** are done, along with
-saved favorites, recent recommendations, and a vegetarian/vegan filter. The app can run as a
-single production server (see [Deploying](#deploying)), but it isn't hosted anywhere yet.
-Spotify-based mood suggestions were researched and are **not implemented**: Spotify's current
-Developer Policy and API access don't permit them for this app. The UI shows an honest
-"Not available" note instead (see [Spotify integration](#spotify-integration-not-available)).
+Phase 2, the **food vibe quiz**, **Bring your Spotify playlist** (Spotify's embed player plus
+three questions you answer about the playlist), **Google restaurant search with a map** (with
+optional ratings, price levels, and hours), and the labeled **Champaign-Urbana demo list** are
+done, along with saved favorites, recent recommendations, and a vegetarian/vegan filter. The app
+can run as a single production server (see [Deploying](#deploying)), but it isn't hosted anywhere
+yet. **Automatic** Spotify mood detection (reading or analyzing listening data) is **not
+implemented**: Spotify's current Developer Policy and API access don't permit it for this app, so
+the playlist feature uses only how you describe the playlist (see
+[Spotify: what's supported](#spotify-whats-supported-and-what-isnt)).
 Google features are tested with mocked Google responses. **Live Google verification is still
 pending** (no real API keys were used; see [Google verification status](#google-verification-status)).
 
@@ -135,16 +142,50 @@ Priya Agrawal, Ayaan Chawla, Kushal Trivedi, and Vidur Jannapureddy
 - `TRUST_PROXY` lets the Google search rate limit see each visitor's IP behind a host's load
   balancer.
 
-### Phase 2: Spotify (researched, shown as unavailable)
+### Implemented: Bring your Spotify playlist
 
-- A "Music-based mood suggestions: Not available" note under the mood picker explains why, and
-  links to Spotify's Developer Policy. It has no connect button, makes no Spotify requests, and
-  never changes the selected or remembered mood.
+- A third start choice, **Bring your Spotify playlist**, next to **Pick your mood** and **Find
+  your food vibe**.
+- Paste a playlist share link (`https://open.spotify.com/playlist/…?si=…`, with or without
+  `https://`, an `/intl-xx/` segment, or a trailing slash; `spotify:playlist:…` URIs also work).
+  The link is checked for the exact host `open.spotify.com`, HTTPS, no port or login, and a
+  `/playlist/{22-character base-62 ID}` path. Only the ID is kept. The player address is rebuilt
+  as `https://open.spotify.com/embed/playlist/{id}`, so no other part of what was pasted (query
+  strings, other hosts, HTML) is ever rendered. `spotify.link` short links are rejected with
+  instructions, because resolving them would mean fetching from Spotify. Code:
+  `client/src/spotify/playlistLink.ts`.
+- The playlist is shown with Spotify's documented iframe embed (full height 352px,
+  `allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"`). Spotify's
+  embed docs only show track and episode examples; the playlist address follows the same
+  `/embed/{type}/{id}` pattern.
+- The page says private, deleted, or region-blocked playlists might not display, and that
+  TasteSync can't check: an iframe loading isn't proof the playlist is available. The link is
+  optional. The three questions work with no link, or when the player won't load.
+- Three questions: **Relaxed / Balanced / Energetic**, **Familiar favorites / A mix / New
+  discoveries**, and **Comforting / Refreshing / Adventurous**. Only these answers are scored
+  (see [Playlist description scoring](#playlist-description-scoring)). The page says: "Food
+  matches are based on how you describe your playlist."
+- Confirm the suggestion or pick a different vibe, then use the same recommendation and
+  restaurant/map flows. Results are labeled "Mood from how you described your playlist", or
+  "Mood chosen manually (playlist answers suggested …)" when changed. The API receives only
+  `{ mood, source: "playlist" }`.
+- The playlist link stays in browser memory. It is never sent to the TasteSync server or saved,
+  and choices made here never change the remembered manual mood.
+- No OAuth, no Spotify Web API calls, no track retrieval, no scraping, no music analysis, and
+  nothing is sent to an AI model. The only Spotify traffic is the embed player the browser loads
+  directly from Spotify.
+
+### Automatic Spotify mood detection (researched, shown as unavailable)
+
+- On the playlist panel, an "Automatic Spotify mood detection: Not available" note explains that
+  TasteSync doesn't connect to Spotify accounts, read tracks or listening history, or guess moods
+  from music, and links to Spotify's Developer Policy. It points to the supported alternative
+  (describe your playlist yourself) and has no connect button.
 
 ### Not implemented
 
-- Spotify sign-in, listening data, or music-based mood inference. See
-  [Spotify integration](#spotify-integration-not-available) for the specific reasons.
+- Spotify sign-in, listening data, or automatic music-based mood inference. See
+  [Spotify: what's supported](#spotify-whats-supported-and-what-isnt) for the specific reasons.
 - A live deployment. TasteSync can run as one production server (see [Deploying](#deploying)),
   but it isn't hosted anywhere yet.
 - See the [Phase 2 checklist](#phase-2-checklist).
@@ -195,19 +236,21 @@ points it at a local mock of the Text Search endpoint. Leave it unset otherwise.
 
 Run these from the repository root.
 
-| Command                | What it does                                                                  |
-| ---------------------- | ----------------------------------------------------------------------------- |
-| `npm run dev`          | Starts the API (auto-restarts on change) and the Vite dev server              |
-| `npm test`             | Runs all Vitest suites (server and client)                                    |
-| `npm run test:e2e`     | Runs the Playwright browser tests (starts the servers and mock Google itself) |
-| `npm run lint`         | Runs ESLint                                                                   |
-| `npm run format`       | Formats files with Prettier                                                   |
-| `npm run format:check` | Checks formatting without changing files                                      |
-| `npm run typecheck`    | Type-checks the client, server, shared code, and e2e tests                    |
-| `npm run build`        | Production build: `server/dist` (compiled JS) and `client/dist`               |
-| `npm start`            | Runs the built API and web app on one port (run `npm run build` first)        |
-| `npm run preview`      | Runs the built API and serves the built client (with the `/api` proxy)        |
-| `npm run check`        | Lint, format check, typecheck, tests, and build in one go                     |
+| Command                                       | What it does                                                                  |
+| --------------------------------------------- | ----------------------------------------------------------------------------- |
+| `npm run dev`                                 | Starts the API (auto-restarts on change) and the Vite dev server              |
+| `npm test`                                    | Runs all Vitest suites (server and client)                                    |
+| `npm run coverage`                            | Runs both Vitest suites with V8 coverage and enforces the thresholds          |
+| `npm run coverage:client` / `coverage:server` | Coverage for one project                                                      |
+| `npm run test:e2e`                            | Runs the Playwright browser tests (starts the servers and mock Google itself) |
+| `npm run lint`                                | Runs ESLint                                                                   |
+| `npm run format`                              | Formats files with Prettier                                                   |
+| `npm run format:check`                        | Checks formatting without changing files                                      |
+| `npm run typecheck`                           | Type-checks the client, server, shared code, and e2e tests                    |
+| `npm run build`                               | Production build: `server/dist` (compiled JS) and `client/dist`               |
+| `npm start`                                   | Runs the built API and web app on one port (run `npm run build` first)        |
+| `npm run preview`                             | Runs the built API and serves the built client (with the `/api` proxy)        |
+| `npm run check`                               | Lint, format check, typecheck, tests with coverage, and build in one go       |
 
 Before the first Playwright run, install the browser once:
 
@@ -220,6 +263,21 @@ where five browsers plus the Vite dev server can be too slow), run them one at a
 `npm run test:e2e -- --workers=1`. CI runs them in parallel on Linux.
 
 You can also run one workspace's tests, for example `npm test -w server` or `npm test -w client`.
+
+### Test coverage
+
+`npm run coverage` runs the client and server suites separately with Vitest's V8 provider. Each
+project fails if it drops below **80% line** or **70% branch** coverage, and CI runs it on every
+push and pull request, then uploads `client/coverage/` and `server/coverage/` as the
+`client-coverage` and `server-coverage` artifacts (HTML report, `lcov.info`, and
+`coverage-summary.json`).
+
+- Every file under `client/src` and `server/src` counts, including files no test imports, plus
+  `shared/` (counted in both projects).
+- Excluded: `client/src/main.tsx` and `server/src/index.ts` (entry-point wiring that only reads
+  settings and mounts or starts the app; `App` and `createApp` are fully tested) and `*.d.ts`
+  declarations. Configuration files, tests, and data JSON aren't application source.
+- There are no coverage-ignore comments in the source.
 
 ## Manual verification
 
@@ -266,6 +324,13 @@ You can also run one workspace's tests, for example `npm test -w server` or `npm
 16. Production build: stop `npm run dev`, run `npm run build` and then `npm start`, and open
     <http://localhost:3001>. The whole app works from that one server, and opening
     <http://localhost:3001/any/path> or reloading still shows the app.
+17. Playlist: select **Bring your Spotify playlist**. Paste `https://example.com/x` and select
+    **Show playlist**: an error explains that only open.spotify.com playlist links work, and no
+    player appears. Paste a real public playlist link: Spotify's player appears with a note that
+    private playlists might not display. Answer the three questions (try **See my food vibe**
+    with one missing), confirm or change the vibe, and check the result label. Then try again
+    with no link: the questions still work. Switch to **Pick your mood**: the remembered mood is
+    unchanged.
 
 ## Architecture
 
@@ -291,6 +356,8 @@ You can also run one workspace's tests, for example `npm test -w server` or `npm
 │   │   ├── App.tsx          # Page layout, start choices, request state machine
 │   │   ├── api.ts           # fetch wrappers for recommendations, demo list, and Google search
 │   │   ├── quiz/foodVibeQuiz.ts    # Quiz questions and deterministic scoring (pure functions)
+│   │   ├── quiz/playlistQuestions.ts  # The three playlist questions (scored with the same rules)
+│   │   ├── spotify/playlistLink.ts # Validates playlist links; builds the embed URL from the ID only
 │   │   ├── useRestaurantSearch.ts  # Restaurant lookup state (demo or Google); ignores stale responses
 │   │   ├── geolocation.ts   # "Use my location" wrapper with typed errors
 │   │   ├── maps/googleMaps.ts      # Maps JavaScript API loader and browser config
@@ -299,12 +366,15 @@ You can also run one workspace's tests, for example `npm test -w server` or `npm
 │   │   ├── recommendationHistory.ts  # The last five recommendation sets in localStorage
 │   │   ├── restaurantDistance.ts   # Straight-line distance and nearest-first sorting
 │   │   ├── placeDetails.ts  # Formats Google ratings and price levels
-│   │   └── components/      # MoodPicker, FoodVibeQuiz, RecommendationList, RestaurantPanel,
-│   │                        # RestaurantMap, SpotifyUnavailableNotice
+│   │   └── components/      # MoodPicker, FoodVibeQuiz, PlaylistVibe, SuggestionResult,
+│   │                        # RecommendationList, RestaurantPanel, RestaurantMap,
+│   │                        # SpotifyUnavailableNotice
 │   ├── tests/               # React Testing Library tests (HTTP is mocked)
 │   └── vite.config.ts       # Dev/preview proxy for /api and Vitest config
-├── e2e/                     # Playwright tests against the real servers (+ a mock Google Text Search server)
-└── .github/workflows/ci.yml # Lint, format, typecheck, tests, build, e2e
+├── e2e/                     # Playwright tests against the real servers (+ a mock Google Text Search server;
+│                            # Spotify's embed is stubbed or blocked, never contacted)
+├── docs/                    # Demo walkthrough, acceptance checklist, usability study sheet
+└── .github/workflows/ci.yml # Lint, format, typecheck, tests + coverage, build, e2e
 ```
 
 How the pieces fit:
@@ -337,9 +407,10 @@ curl http://localhost:3001/api/health
 
 ### `POST /api/recommendations`
 
-Request body: `{ "mood": "upbeat" | "calm" | "stressed" | "low-energy" | "adventurous", "source"?: "manual" | "quiz" }`.
-`source` defaults to `"manual"` and is echoed back. The quiz sends `"quiz"` only when its
-suggestion is confirmed unchanged. Extra fields are ignored.
+Request body: `{ "mood": "upbeat" | "calm" | "stressed" | "low-energy" | "adventurous", "source"?: "manual" | "quiz" | "playlist" }`.
+`source` defaults to `"manual"` and is echoed back. The quiz sends `"quiz"`, and the playlist
+questions send `"playlist"`, only when their suggestion is confirmed unchanged. Extra fields are
+ignored, and the recommendations depend only on `mood`.
 
 ```bash
 curl -X POST http://localhost:3001/api/recommendations \
@@ -556,6 +627,31 @@ No single answer decides the result, and nothing claims an answer reveals how so
 moods are labels for a food vibe, and the UI says the match is playful and can be changed. The
 answer options were written by the team and haven't been tested with users.
 
+## Playlist description scoring
+
+The three playlist questions live in `client/src/quiz/playlistQuestions.ts` and are scored by the
+same `scoreQuiz` function as the quiz, so the rules are identical: each answer gives 0–2 points
+per mood, the highest total wins, ties go to the tied mood that scored more on the **most recent**
+question (Q3, then Q2, then Q1), and then to the fixed mood order (upbeat, calm, stressed,
+low-energy, adventurous). The explanation lists the answers that gave the suggested mood points.
+
+| Question                        | Answer             | Points                   |
+| ------------------------------- | ------------------ | ------------------------ |
+| 1. How does your playlist feel? | Relaxed            | calm 2, low-energy 2     |
+|                                 | Balanced           | stressed 2, calm 1       |
+|                                 | Energetic          | upbeat 2, adventurous 1  |
+| 2. What's on it?                | Familiar favorites | low-energy 2, stressed 1 |
+|                                 | A mix              | calm 1, upbeat 1         |
+|                                 | New discoveries    | adventurous 2            |
+| 3. Which word fits it best?     | Comforting         | stressed 2, low-energy 1 |
+|                                 | Refreshing         | upbeat 2, calm 1         |
+|                                 | Adventurous        | adventurous 2            |
+
+Examples: Relaxed + A mix + Refreshing → Calm (4 points). Relaxed + A mix + Comforting ties calm
+and low-energy at 3; Q3 (Comforting) gives low-energy more, so Low-energy wins. A unit test runs
+all 27 combinations to check that every mood can be suggested and that results are repeatable.
+Like the quiz, these weights are team choices and haven't been tested with users.
+
 ## Editing the mood mappings
 
 Recommendations live in `server/src/data/mood-mappings.json`:
@@ -665,18 +761,31 @@ Rules, enforced when the server starts and by `npm test`:
 Only add a restaurant after checking its address against a source you can link. Don't fill in
 details from memory.
 
-## Spotify integration: not available
+## Spotify: what's supported and what isn't
 
-**Status:** researched on 2026-11-26, re-checked against Spotify's pages on 2026-12-03, and
-deliberately not implemented. No Spotify credentials,
-OAuth flow, tokens, or API calls exist in this codebase, so there is nothing to verify with a real
-Spotify account. `.env.example` has no Spotify variables for the same reason.
+**Supported: describing a playlist you share.** You paste a public playlist link, TasteSync shows
+Spotify's own embed player, and you answer three questions about the playlist. Only your answers
+decide the suggested food vibe. TasteSync never reads the playlist's tracks.
+
+**Not supported: automatic mood detection.** The original plan was to infer a tentative mood from
+a user's Spotify listening, then let them confirm or change it. That is not implemented, for the
+reasons below.
+
+**Why the plan changed.** Inferring a mood from someone's Spotify data counts as analyzing Spotify
+content to build a picture of a user, which Spotify's Developer Policy prohibits, and the audio
+data that might have made such a guess meaningful isn't available to new apps. So the team kept
+the parts that are allowed and useful: the user's own playlist on screen (via Spotify's public
+embed, with no account access) and their own description of it. The feature still links music to
+food, but the user, not an algorithm, interprets the music, and they can change the result.
+
+**Status of automatic detection:** researched on 2026-11-26, re-checked against Spotify's pages on
+2026-12-03, and deliberately not implemented. No Spotify credentials, OAuth flow, tokens, or Web
+API calls exist in this codebase. `.env.example` has no Spotify variables for the same reason.
 
 ### Why
 
-The plan was to suggest a tentative mood from a user's listening, then let them confirm or change
-it. Spotify's current official documentation rules this out for TasteSync, for two independent
-reasons.
+Spotify's current official documentation rules automatic mood detection out for TasteSync, for two
+independent reasons.
 
 **1. Policy: inferring a mood from listening data counts as prohibited analysis.**
 
@@ -716,8 +825,8 @@ Extended quota is only granted to organizations with at least 250k monthly activ
 section 3.3.6(D)) don't allow using MusicKit "for purposes unrelated to facilitating access to
 Your end users’ Apple Music subscriptions", and limit listening metadata to clearly disclosed
 features, so a mood guess doesn't fit there either. Last.fm's API terms haven't been checked
-yet. The food vibe quiz is the team's alternative: it asks about music taste directly instead of
-reading anyone's listening data.
+yet. The food vibe quiz and the playlist questions are the team's alternatives: they ask about
+music directly instead of reading anyone's listening data.
 
 ### What would have to change
 
@@ -725,8 +834,9 @@ Reconsider only if one of these happens, and record the decision here first:
 
 - Spotify publishes policy text or gives written permission that allows mood suggestions from
   listening data, or
-- the course staff decide on a **display-only** feature, such as showing a user their recently
-  played tracks as context while they pick a mood themselves, with no inference.
+- the course staff decide on a **display-only** feature that needs account access, such as
+  showing a user their recently played tracks as context while they pick a mood themselves, with
+  no inference. (The playlist embed already covers display without account access.)
 
 Either path needs the Authorization Code flow with the client secret kept on the server, a
 loopback redirect URI (Spotify no longer accepts `localhost`; use
@@ -866,12 +976,21 @@ Details:
   places outside it.
 - The quiz is a short, team-written food match. Its scoring hasn't been evaluated with users and
   doesn't measure mood.
-- There is no music integration (see above), saved restaurant search history, or accounts.
-  Favorites and recent recommendation sets are stored locally in the browser only.
+- There is no automatic music analysis or Spotify account connection (see above), saved
+  restaurant search history, or accounts. Favorites and recent recommendation sets are stored
+  locally in the browser only, and they appear under the results after you request
+  recommendations.
+- The playlist feature relies on Spotify's embed player. TasteSync can't tell whether a playlist
+  is public or available, so a private or deleted playlist may show Spotify's own error inside
+  the player. The playlist embed has only been checked against a local stand-in page in
+  automated tests; a real playlist still needs a manual check (see the
+  [acceptance checklist](docs/acceptance-checklist.md)). The playlist questions haven't been
+  tested with users.
 - TasteSync isn't hosted anywhere yet. The production server (see [Deploying](#deploying)) has
   been checked locally and by automated tests, not on a real host.
-- The Playwright tests cover the main flows, keyboard-only mood selection, and Google ratings and
-  hours in Chromium, with mocked Google responses and no real map. Favorites, history, the
+- The Playwright tests cover the main flows (manual, quiz, and playlist), keyboard-only mood
+  selection, and Google ratings and hours in Chromium, with mocked Google responses, a stubbed
+  Spotify player, and no real map. Favorites, history, the
   dietary filter, and network and server error states are covered by component tests with
   mocked HTTP.
 - The mood pairings are subjective team choices and have not been evaluated with users yet.
@@ -881,15 +1000,19 @@ Details:
 - [x] Verify which Spotify data is actually available (scopes, endpoints, and rate limits for
       student accounts) before choosing inference rules. (Done 2026-11-26: inference isn't
       permitted, and the useful audio data isn't available. See
-      [Spotify integration](#spotify-integration-not-available).)
+      [Spotify: what's supported](#spotify-whats-supported-and-what-isnt).)
 - [x] Implement music-derived mood confirmation with manual correction, or an honest
-      "unavailable" state when Spotify data can't be used. (Honest unavailable state.)
+      "unavailable" state when Spotify data can't be used. (Both: automatic detection is shown
+      as unavailable, and **Bring your Spotify playlist** suggests a vibe from the user's own
+      description, with confirm or change.)
 - [x] Add restaurant lookup with city input and optional location, or clearly labeled
       Champaign-Urbana demonstration data. (Both: Google search with city or location, plus the
       labeled demo list. Live Google verification is pending.)
 - [x] Keep manual recommendations usable when any integration fails. (Restaurant lookup failures
       leave recommendations visible; Spotify is not called at all.)
+- [x] Add frontend and server coverage checks (80% lines, 70% branches each), enforced in CI.
 - [ ] Add integration failure tests, security checks (OAuth/token handling, secrets, input
       validation), final browser tests, and a usability evaluation. (Failure tests, input
-      validation, and mocked browser tests are done. Live Google checks and a usability evaluation
-      remain.)
+      validation including playlist links, and mocked browser tests are done; there is no OAuth
+      to check. Live Google checks, a real-playlist check, and the usability study remain. See
+      the [acceptance checklist](docs/acceptance-checklist.md).)

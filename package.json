@@ -18,11 +18,14 @@
     "preview": "concurrently --names server,client --prefix-colors blue,magenta \"npm run start -w server\" \"npm run preview -w client\"",
     "test": "npm run test --workspaces",
     "test:e2e": "playwright test",
+    "coverage": "npm run test:coverage --workspaces",
+    "coverage:client": "npm run test:coverage -w client",
+    "coverage:server": "npm run test:coverage -w server",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "npm run typecheck --workspaces && tsc -p tsconfig.e2e.json",
-    "check": "npm run lint && npm run format:check && npm run typecheck && npm run test && npm run build"
+    "check": "npm run lint && npm run format:check && npm run typecheck && npm run coverage && npm run build"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
