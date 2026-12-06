@@ -12,7 +12,7 @@ test("quiz → confirmed vibe → recommendations → Google restaurant results 
   page,
 }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /Find your food vibe/ }).click();
+  await page.getByRole("link", { name: /Find your food vibe/ }).click();
 
   for (const [index, answer] of CALM_ANSWERS.entries()) {
     await expect(page.getByText(`Question ${index + 1} of 5`)).toBeVisible();
@@ -76,6 +76,10 @@ test("Use my location searches near the browser's position", async ({ page, cont
   await context.setGeolocation({ latitude: 40.1106, longitude: -88.2073 });
 
   await page.goto("/");
+  await page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("link", { name: "Mood" })
+    .click();
   await page.getByRole("radio", { name: "Calm" }).check();
   await page.getByRole("button", { name: "Get recommendations" }).click();
   await page.getByRole("button", { name: "Find restaurants for Ramen" }).click();

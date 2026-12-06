@@ -9,6 +9,7 @@ interface PlaylistVibeProps {
   onConfirm: (confirmation: SuggestionConfirmation) => void;
   /** True while recommendations for this playlist description are loading. */
   isLoading?: boolean;
+  isActive?: boolean;
 }
 
 export const PLAYLIST_BASIS = "Food matches are based on how you describe your playlist.";
@@ -23,7 +24,7 @@ function label(mood: Mood): string {
  * scored. The link is kept in memory, never sent to the TasteSync server, and
  * the playlist's contents are never read.
  */
-export function PlaylistVibe({ onConfirm, isLoading = false }: PlaylistVibeProps) {
+export function PlaylistVibe({ onConfirm, isLoading = false, isActive = true }: PlaylistVibeProps) {
   const [linkText, setLinkText] = useState("");
   const [linkError, setLinkError] = useState<string | null>(null);
   const [playlist, setPlaylist] = useState<SpotifyPlaylist | null>(null);
@@ -133,7 +134,7 @@ export function PlaylistVibe({ onConfirm, isLoading = false }: PlaylistVibeProps
         </form>
       )}
 
-      {playlist && (
+      {playlist && isActive && (
         <figure className="playlist-embed">
           <iframe
             key={playlist.id}

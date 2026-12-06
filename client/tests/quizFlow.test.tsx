@@ -1,9 +1,9 @@
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { Mood, MoodSource, RecommendationResponse } from "../../shared/moods";
-import { App } from "../src/App";
 import { SELECTED_MOOD_STORAGE_KEY } from "../src/moodStorage";
+import { renderApp } from "./renderApp";
 
 function recommendationsFor(mood: Mood, source: MoodSource): RecommendationResponse {
   return {
@@ -42,8 +42,8 @@ const CALM_ANSWERS = [
 
 async function startQuiz() {
   const user = userEvent.setup();
-  render(<App />);
-  await user.click(screen.getByRole("button", { name: /find your food vibe/i }));
+  renderApp("/");
+  await user.click(screen.getByRole("link", { name: /find your food vibe/i }));
   return user;
 }
 
@@ -62,16 +62,16 @@ describe("food vibe quiz", () => {
   it("offers two clear starting choices and keeps manual mode as the default", async () => {
     vi.stubGlobal("fetch", vi.fn());
     const user = userEvent.setup();
-    render(<App />);
+    renderApp("/");
 
-    const manual = screen.getByRole("button", { name: /pick your mood/i });
-    const quiz = screen.getByRole("button", { name: /find your food vibe/i });
-    expect(manual).toHaveAttribute("aria-pressed", "true");
-    expect(quiz).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByRole("radio", { name: "Upbeat" })).toBeVisible();
+    const manual = screen.getByRole("link", { name: /pick your mood/i });
+    const quiz = screen.getByRole("link", { name: /find your food vibe/i });
+    expect(manual).toHaveAttribute("href", "/mood");
+    expect(quiz).toHaveAttribute("href", "/quiz");
+    expect(screen.queryByRole("radio", { name: "Upbeat" })).not.toBeInTheDocument();
 
     await user.click(quiz);
-    expect(quiz).toHaveAttribute("aria-pressed", "true");
+    expect(window.location.pathname).toBe("/quiz");
     expect(screen.getByText("Question 1 of 5")).toBeInTheDocument();
     expect(screen.queryByRole("radio", { name: "Upbeat" })).not.toBeInTheDocument();
   });
@@ -193,7 +193,7 @@ describe("food vibe quiz", () => {
     await screen.findByRole("heading", { name: /feeling calm/i });
 
     expect(window.localStorage.getItem(SELECTED_MOOD_STORAGE_KEY)).toBe("stressed");
-    await user.click(screen.getByRole("button", { name: /pick your mood/i }));
+    await user.click(screen.getByRole("link", { name: "Mood" }));
     expect(screen.getByRole("radio", { name: "Stressed" })).toBeChecked();
   });
 
@@ -201,8 +201,8 @@ describe("food vibe quiz", () => {
     vi.stubGlobal("fetch", vi.fn());
     const user = await startQuiz();
     await user.click(screen.getByRole("radio", { name: "Big pop or dance tracks" }));
-    await user.click(screen.getByRole("button", { name: /pick your mood/i }));
-    await user.click(screen.getByRole("button", { name: /find your food vibe/i }));
+    await user.click(screen.getByRole("link", { name: "Mood" }));
+    await user.click(screen.getByRole("link", { name: "Quiz" }));
     expect(screen.getByRole("radio", { name: "Big pop or dance tracks" })).toBeChecked();
   });
 });

@@ -1,9 +1,9 @@
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { RecommendationResponse } from "../../shared/moods";
 import type { CuisineTag, RestaurantSearchResponse } from "../../shared/restaurants";
-import { App } from "../src/App";
+import { renderApp } from "./renderApp";
 
 // Frontend tests mock HTTP. The real lookup is covered by the server tests.
 const CALM_RESULT: RecommendationResponse = {
@@ -91,7 +91,7 @@ function deferredRestaurants() {
 
 async function showCalmRecommendations() {
   const user = userEvent.setup();
-  render(<App />);
+  renderApp("/mood");
   await user.click(screen.getByRole("radio", { name: "Calm" }));
   await user.click(screen.getByRole("button", { name: "Get recommendations" }));
   await screen.findByRole("heading", { name: /feeling calm/i });
@@ -334,6 +334,7 @@ describe("restaurant suggestions (demo list)", () => {
     await user.click(screen.getByRole("button", { name: "Find restaurants for Ramen" }));
     await within(panel()).findByText("Oozu");
 
+    await user.click(screen.getByRole("link", { name: "Mood" }));
     await user.click(screen.getByRole("button", { name: "Get recommendations" }));
     await screen.findByRole("heading", { name: /feeling calm/i });
     expect(screen.queryByRole("region", { name: /^places for/i })).not.toBeInTheDocument();

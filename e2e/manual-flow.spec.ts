@@ -4,11 +4,14 @@ test("choose a mood and get recommendations using only the keyboard", async ({ p
   await page.goto("/");
 
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: /pick your mood/i })).toBeFocused();
+  await expect(page.getByRole("link", { name: "TasteSync home" })).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: /find your food vibe/i })).toBeFocused();
+  await expect(page.getByRole("link", { name: "Start" })).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: /bring your spotify playlist/i })).toBeFocused();
+  await expect(
+    page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Mood" }),
+  ).toBeFocused();
+  await page.keyboard.press("Enter");
   await page.keyboard.press("Tab");
 
   const upbeat = page.getByRole("radio", { name: "Upbeat" });
@@ -36,6 +39,10 @@ test("pick a mood, get recommendations from the real API, then change the mood",
   page,
 }) => {
   await page.goto("/");
+  await page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("link", { name: "Mood" })
+    .click();
 
   await expect(page.getByRole("heading", { level: 1 })).toContainText("how you feel");
 
@@ -69,6 +76,10 @@ test("find demo restaurants for a recommendation, including an unsupported city"
   page,
 }) => {
   await page.goto("/");
+  await page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("link", { name: "Mood" })
+    .click();
   await page.getByRole("radio", { name: "Calm" }).check();
   await page.getByRole("button", { name: "Get recommendations" }).click();
 

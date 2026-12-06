@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { BrowserRouter, Link, useLocation, useNavigate } from "react-router-dom";
 import {
   MOOD_DETAILS,
   DIETARY_OPTION_LABELS,
@@ -50,11 +51,30 @@ type RequestState =
   | { status: "success"; choice: MoodChoice; result: RecommendationResponse }
   | { status: "error"; choice: MoodChoice; message: string };
 
-type StartMode = "manual" | SuggestionFlow;
 type RestaurantSource = "google" | "demo";
+type Page = "home" | "mood" | "quiz" | "playlist" | "recommendations" | "saved" | "not-found";
 
 const VALIDATION_ERROR_ID = "mood-error";
 const RESTAURANT_PANEL_ID = "restaurant-panel";
+
+function pageFor(pathname: string): Page {
+  switch (pathname) {
+    case "/":
+      return "home";
+    case "/mood":
+      return "mood";
+    case "/quiz":
+      return "quiz";
+    case "/playlist":
+      return "playlist";
+    case "/recommendations":
+      return "recommendations";
+    case "/saved":
+      return "saved";
+    default:
+      return "not-found";
+  }
+}
 
 function moodLabel(mood: Mood): string {
   return MOOD_DETAILS[mood].label;
@@ -71,7 +91,17 @@ function sourceTag(choice: MoodChoice): string {
 }
 
 export function App() {
-  const [mode, setMode] = useState<StartMode>("manual");
+  return (
+    <BrowserRouter>
+      <TasteSyncApp />
+    </BrowserRouter>
+  );
+}
+
+function TasteSyncApp() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const page = pageFor(location.pathname);
   // Restore only the last manual selection; recommendations are fetched when the user asks.
   const [selectedMood, setSelectedMood] = useState<Mood | null>(loadSelectedMood);
   const [request, setRequest] = useState<RequestState>({ status: "idle" });
@@ -99,10 +129,18 @@ export function App() {
   const controllerRef = useRef<AbortController | null>(null);
   const pickerRef = useRef<HTMLFieldSetElement>(null);
   const restaurantPanelRef = useRef<HTMLElement>(null);
+  const pageHeadingRef = useRef<HTMLHeadingElement>(null);
+  const previousPathRef = useRef(location.pathname);
 
   // Cancel any in-flight request if the app unmounts.
   useEffect(() => () => controllerRef.current?.abort(), []);
   useEffect(() => saveRecommendationHistory(history), [history]);
+  useEffect(() => {
+    if (previousPathRef.current !== location.pathname) {
+      previousPathRef.current = location.pathname;
+      pageHeadingRef.current?.focus();
+    }
+  }, [location.pathname]);
 
   async function loadRecommendations(choice: MoodChoice) {
     // Only the latest request may update the screen; cancel older ones.
@@ -113,6 +151,7 @@ export function App() {
     restaurants.reset();
 
     setRequest({ status: "loading", choice });
+    navigate("/recommendations");
     try {
       const result = await fetchRecommendations(choice.mood, controller.signal, choice.source);
       if (controllerRef.current !== controller) return;
@@ -192,12 +231,7 @@ export function App() {
   }
 
   function chooseDifferentMood() {
-    if (mode === "manual") {
-      focusPicker();
-      return;
-    }
-    // Wait for the manual panel to be shown before focusing it.
-    setMode("manual");
+    navigate("/mood");
     requestAnimationFrame(focusPicker);
   }
 
@@ -263,12 +297,6 @@ export function App() {
   }
 
   const restaurantState = restaurants.state;
-  const activeChoice = request.status === "idle" ? null : request.choice;
-  const selectionDiffers =
-    mode === "manual" &&
-    activeChoice !== null &&
-    selectedMood !== null &&
-    selectedMood !== activeChoice.mood;
   const isLoading = request.status === "loading";
   const isLoadingSelected =
     isLoading && request.choice.suggestion === undefined && request.choice.mood === selectedMood;
@@ -278,9 +306,36 @@ export function App() {
   return (
     <div className="page">
       <header className="site-header">
-        <p className="brand">
-          Taste<span className="brand-accent">Sync</span>
-        </p>
+        <div className="site-navigation">
+          <Link className="brand" to="/" aria-label="TasteSync home">
+            Taste<span className="brand-accent">Sync</span>
+          </Link>
+          <nav className="primary-navigation" aria-label="Main navigation">
+            <Link to="/" aria-current={page === "home" ? "page" : undefined}>
+              Start
+            </Link>
+            <Link to="/mood" aria-current={page === "mood" ? "page" : undefined}>
+              Mood
+            </Link>
+            <Link to="/quiz" aria-current={page === "quiz" ? "page" : undefined}>
+              Quiz
+            </Link>
+            <Link to="/playlist" aria-current={page === "playlist" ? "page" : undefined}>
+              Playlist
+            </Link>
+            {request.status !== "idle" && (
+              <Link
+                to="/recommendations"
+                aria-current={page === "recommendations" ? "page" : undefined}
+              >
+                Recommendations
+              </Link>
+            )}
+            <Link to="/saved" aria-current={page === "saved" ? "page" : undefined}>
+              Saved ideas
+            </Link>
+          </nav>
+        </div>
         <h1 className="headline">Not sure what to eat? Start with how you feel.</h1>
         <p className="intro">
           Pick your mood, take a quick music quiz, or describe a Spotify playlist to find your food
@@ -290,89 +345,133 @@ export function App() {
       </header>
 
       <main className="content">
-        <section className="panel" aria-labelledby="start-title">
-          <h2 id="start-title" className="section-title">
+        <section
+          className="panel page-screen"
+          aria-labelledby="start-title"
+          hidden={page !== "home"}
+        >
+          <h2
+            id="start-title"
+            className="section-title"
+            ref={page === "home" ? pageHeadingRef : undefined}
+            tabIndex={page === "home" ? -1 : undefined}
+          >
             How do you want to start?
           </h2>
-          <div className="start-choices" role="group" aria-labelledby="start-title">
-            <button
-              type="button"
-              className="start-choice"
-              aria-pressed={mode === "manual"}
-              onClick={() => setMode("manual")}
-            >
+          <div className="start-choices">
+            <Link className="start-choice" to="/mood">
               <span className="start-choice-title">Pick your mood</span>
               <span className="start-choice-text">Choose one of five moods yourself.</span>
-            </button>
-            <button
-              type="button"
-              className="start-choice"
-              aria-pressed={mode === "quiz"}
-              onClick={() => setMode("quiz")}
-            >
+            </Link>
+            <Link className="start-choice" to="/quiz">
               <span className="start-choice-title">Find your food vibe</span>
               <span className="start-choice-text">
                 Answer five quick music questions and we&apos;ll suggest one.
               </span>
-            </button>
-            <button
-              type="button"
-              className="start-choice"
-              aria-pressed={mode === "playlist"}
-              onClick={() => setMode("playlist")}
-            >
+            </Link>
+            <Link className="start-choice" to="/playlist">
               <span className="start-choice-title">Bring your Spotify playlist</span>
               <span className="start-choice-text">
                 Share a playlist link and describe it in three quick questions.
               </span>
-            </button>
-          </div>
-
-          <div className="start-panel" hidden={mode !== "manual"}>
-            <form onSubmit={handleSubmit} noValidate>
-              <MoodPicker
-                ref={pickerRef}
-                selectedMood={selectedMood}
-                onChange={handleMoodChange}
-                errorId={showValidation ? VALIDATION_ERROR_ID : undefined}
-              />
-              {showValidation && (
-                <p id={VALIDATION_ERROR_ID} className="field-error" role="alert">
-                  Choose a mood first, then ask for recommendations.
-                </p>
-              )}
-              <div className="actions">
-                <button
-                  type="submit"
-                  className="button button-primary"
-                  disabled={isLoadingSelected}
-                >
-                  {isLoadingSelected ? "Finding food…" : "Get recommendations"}
-                </button>
-              </div>
-            </form>
-          </div>
-
-          <div className="start-panel" hidden={mode !== "quiz"}>
-            <h3 className="visually-hidden">Food vibe quiz</h3>
-            <FoodVibeQuiz
-              onConfirm={(confirmation) => handleSuggestionConfirm("quiz", confirmation)}
-              isLoading={loadingFlow === "quiz"}
-            />
-          </div>
-
-          <div className="start-panel" hidden={mode !== "playlist"}>
-            <h3 className="visually-hidden">Bring your Spotify playlist</h3>
-            <PlaylistVibe
-              onConfirm={(confirmation) => handleSuggestionConfirm("playlist", confirmation)}
-              isLoading={loadingFlow === "playlist"}
-            />
-            <SpotifyUnavailableNotice />
+            </Link>
           </div>
         </section>
 
-        <section className="panel results" aria-labelledby="results-title" aria-busy={isLoading}>
-          <h2 id="results-title" className="section-title">
+        <section
+          className="panel page-screen"
+          aria-labelledby="mood-title"
+          hidden={page !== "mood"}
+        >
+          <h2
+            id="mood-title"
+            className="section-title"
+            ref={page === "mood" ? pageHeadingRef : undefined}
+            tabIndex={page === "mood" ? -1 : undefined}
+          >
+            Pick your mood
+          </h2>
+          <form onSubmit={handleSubmit} noValidate>
+            <MoodPicker
+              ref={pickerRef}
+              selectedMood={selectedMood}
+              onChange={handleMoodChange}
+              errorId={showValidation ? VALIDATION_ERROR_ID : undefined}
+            />
+            {showValidation && (
+              <p id={VALIDATION_ERROR_ID} className="field-error" role="alert">
+                Choose a mood first, then ask for recommendations.
+              </p>
+            )}
+            <div className="actions">
+              <button type="submit" className="button button-primary" disabled={isLoadingSelected}>
+                {isLoadingSelected ? "Finding food…" : "Get recommendations"}
+              </button>
+              <Link className="button-text" to="/">
+                Back to start
+              </Link>
+            </div>
+          </form>
+        </section>
+
+        <section
+          className="panel page-screen"
+          aria-labelledby="quiz-title"
+          hidden={page !== "quiz"}
+        >
+          <h2
+            id="quiz-title"
+            className="section-title"
+            ref={page === "quiz" ? pageHeadingRef : undefined}
+            tabIndex={page === "quiz" ? -1 : undefined}
+          >
+            Find your food vibe
+          </h2>
+          <FoodVibeQuiz
+            onConfirm={(confirmation) => handleSuggestionConfirm("quiz", confirmation)}
+            isLoading={loadingFlow === "quiz"}
+          />
+          <Link className="button-text" to="/">
+            Back to start
+          </Link>
+        </section>
+
+        <section
+          className="panel page-screen"
+          aria-labelledby="playlist-title"
+          hidden={page !== "playlist"}
+        >
+          <h2
+            id="playlist-title"
+            className="section-title"
+            ref={page === "playlist" ? pageHeadingRef : undefined}
+            tabIndex={page === "playlist" ? -1 : undefined}
+          >
+            Bring your Spotify playlist
+          </h2>
+          <PlaylistVibe
+            onConfirm={(confirmation) => handleSuggestionConfirm("playlist", confirmation)}
+            isLoading={loadingFlow === "playlist"}
+            isActive={page === "playlist"}
+          />
+          <SpotifyUnavailableNotice />
+          <Link className="button-text" to="/">
+            Back to start
+          </Link>
+        </section>
+
+        <section
+          className="panel results page-screen"
+          aria-labelledby="results-title"
+          aria-busy={isLoading}
+          hidden={page !== "recommendations"}
+        >
+          <h2
+            id="results-title"
+            className="section-title"
+            ref={page === "recommendations" ? pageHeadingRef : undefined}
+            tabIndex={page === "recommendations" ? -1 : undefined}
+          >
             {request.status === "success"
               ? `Ideas for when you're feeling ${moodLabel(request.result.mood).toLowerCase()}`
               : "Your recommendations"}
@@ -381,8 +480,7 @@ export function App() {
           <div role="status" className="status-region">
             {request.status === "idle" && (
               <p className="placeholder">
-                Choose a mood, finish the quiz, or describe a playlist above to see three food
-                ideas.
+                You don&apos;t have recommendations yet. Choose a starting point to get food ideas.
               </p>
             )}
 
@@ -402,6 +500,14 @@ export function App() {
             )}
           </div>
 
+          {request.status === "idle" && (
+            <div className="actions">
+              <Link className="button button-primary" to="/">
+                Choose how to start
+              </Link>
+            </div>
+          )}
+
           {request.status === "error" && (
             <div className="error-box" role="alert">
               <p className="error-title">
@@ -420,51 +526,6 @@ export function App() {
 
           {request.status === "success" && (
             <>
-              {history.length > 0 && (
-                <details className="history-section">
-                  <summary>Recent recommendations ({history.length})</summary>
-                  <ol className="history-list" aria-label="Recent recommendations">
-                    {history.map((entry, index) => (
-                      <li key={`${entry.mood}-${index}`}>
-                        <strong>{moodLabel(entry.mood)}:</strong>{" "}
-                        {entry.recommendations.map((item) => item.name).join(", ")}
-                      </li>
-                    ))}
-                  </ol>
-                  <button
-                    type="button"
-                    className="button-text"
-                    onClick={clearRecommendationHistory}
-                  >
-                    Clear history
-                  </button>
-                </details>
-              )}
-              {favorites.length > 0 && (
-                <section className="favorites-section" aria-labelledby="favorites-title">
-                  <div className="favorites-header">
-                    <h3 id="favorites-title">Saved favorites</h3>
-                    <button type="button" className="button-text" onClick={clearFavorites}>
-                      Clear all favorites
-                    </button>
-                  </div>
-                  <ul className="favorites-list">
-                    {favorites.map((favorite) => (
-                      <li key={favorite.id}>
-                        <span>{favorite.name}</span>
-                        <button
-                          type="button"
-                          className="button-text"
-                          aria-label={`Remove ${favorite.name} from favorites`}
-                          onClick={() => toggleFavorite(favorite)}
-                        >
-                          Remove
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
               <label className="dietary-filter">
                 Food preference
                 <select
@@ -594,28 +655,100 @@ export function App() {
                   onUseDemoArea={() => switchToDemoArea(restaurantState.target.recommendation)}
                 />
               )}
+              <div className="actions">
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  onClick={chooseDifferentMood}
+                >
+                  Choose a different mood
+                </button>
+                <Link className="button-text" to="/saved">
+                  View saved ideas
+                </Link>
+              </div>
             </>
           )}
-
-          {selectionDiffers && selectedMood && (
-            <p className="selection-note">
-              You&apos;ve selected <strong>{moodLabel(selectedMood)}</strong>. Select “Get
-              recommendations” to update.
-            </p>
-          )}
-
-          {request.status === "success" && (
-            <div className="actions">
-              <button
-                type="button"
-                className="button button-secondary"
-                onClick={chooseDifferentMood}
-              >
-                Choose a different mood
-              </button>
-            </div>
-          )}
         </section>
+
+        <section
+          className="panel page-screen"
+          aria-labelledby="saved-title"
+          hidden={page !== "saved"}
+        >
+          <h2
+            id="saved-title"
+            className="section-title"
+            ref={page === "saved" ? pageHeadingRef : undefined}
+            tabIndex={page === "saved" ? -1 : undefined}
+          >
+            Saved ideas
+          </h2>
+          {favorites.length > 0 ? (
+            <section className="favorites-section" aria-label="Saved favorites">
+              <div className="favorites-header">
+                <h3>Favorites</h3>
+                <button type="button" className="button-text" onClick={clearFavorites}>
+                  Clear all favorites
+                </button>
+              </div>
+              <ul className="favorites-list">
+                {favorites.map((favorite) => (
+                  <li key={favorite.id}>
+                    <span>{favorite.name}</span>
+                    <button
+                      type="button"
+                      className="button-text"
+                      aria-label={`Remove ${favorite.name} from favorites`}
+                      onClick={() => toggleFavorite(favorite)}
+                    >
+                      Remove
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : (
+            <p className="placeholder">You haven&apos;t saved any food ideas yet.</p>
+          )}
+
+          {history.length > 0 ? (
+            <section className="history-section" aria-labelledby="history-title">
+              <div className="favorites-header">
+                <h3 id="history-title">Recent recommendations ({history.length})</h3>
+                <button type="button" className="button-text" onClick={clearRecommendationHistory}>
+                  Clear history
+                </button>
+              </div>
+              <ol className="history-list" aria-label="Recent recommendations">
+                {history.map((entry, index) => (
+                  <li key={`${entry.mood}-${index}`}>
+                    <strong>{moodLabel(entry.mood)}:</strong>{" "}
+                    {entry.recommendations.map((item) => item.name).join(", ")}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : (
+            <p className="placeholder">Your recent recommendations will show up here.</p>
+          )}
+          <div className="actions">
+            <Link className="button button-primary" to="/">
+              Find food ideas
+            </Link>
+          </div>
+        </section>
+
+        {page === "not-found" && (
+          <section className="panel" aria-labelledby="not-found-title">
+            <h2 id="not-found-title" className="section-title">
+              Page not found
+            </h2>
+            <Link className="button button-primary" to="/">
+              Go to TasteSync
+            </Link>
+          </section>
+        )}
       </main>
 
       <footer className="site-footer">
