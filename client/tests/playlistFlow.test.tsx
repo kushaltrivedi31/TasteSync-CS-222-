@@ -1,9 +1,9 @@
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { Mood, MoodSource, RecommendationResponse } from "../../shared/moods";
-import { App } from "../src/App";
 import { SELECTED_MOOD_STORAGE_KEY } from "../src/moodStorage";
+import { renderApp } from "./renderApp";
 
 const ID = "37i9dQZF1DXcBWIGoYBM5M";
 const SHARE_LINK = `https://open.spotify.com/playlist/${ID}?si=abc123`;
@@ -32,8 +32,8 @@ function mockRecommendations() {
 
 async function openPlaylist() {
   const user = userEvent.setup();
-  render(<App />);
-  await user.click(screen.getByRole("button", { name: /bring your spotify playlist/i }));
+  renderApp("/");
+  await user.click(screen.getByRole("link", { name: /bring your spotify playlist/i }));
   return user;
 }
 
@@ -53,13 +53,13 @@ describe("bring your Spotify playlist", () => {
   it("is offered alongside the manual and quiz choices", async () => {
     vi.stubGlobal("fetch", vi.fn());
     const user = userEvent.setup();
-    render(<App />);
-    const choice = screen.getByRole("button", { name: /bring your spotify playlist/i });
-    expect(choice).toHaveAttribute("aria-pressed", "false");
+    renderApp("/");
+    const choice = screen.getByRole("link", { name: /bring your spotify playlist/i });
+    expect(choice).toHaveAttribute("href", "/playlist");
 
     await user.click(choice);
 
-    expect(choice).toHaveAttribute("aria-pressed", "true");
+    expect(window.location.pathname).toBe("/playlist");
     expect(screen.getByRole("heading", { name: "Describe your playlist" })).toBeInTheDocument();
     expect(
       screen.getAllByText("Food matches are based on how you describe your playlist.").length,
@@ -253,7 +253,7 @@ describe("bring your Spotify playlist", () => {
     await screen.findByRole("heading", { name: /feeling upbeat/i });
 
     expect(window.localStorage.getItem(SELECTED_MOOD_STORAGE_KEY)).toBe("stressed");
-    await user.click(screen.getByRole("button", { name: /pick your mood/i }));
+    await user.click(screen.getByRole("link", { name: "Mood" }));
     expect(screen.getByRole("radio", { name: "Stressed" })).toBeChecked();
   });
 
@@ -264,8 +264,8 @@ describe("bring your Spotify playlist", () => {
     await user.click(screen.getByRole("button", { name: "Show playlist" }));
     await user.click(screen.getByRole("radio", { name: "Energetic" }));
 
-    await user.click(screen.getByRole("button", { name: /find your food vibe/i }));
-    await user.click(screen.getByRole("button", { name: /bring your spotify playlist/i }));
+    await user.click(screen.getByRole("link", { name: "Quiz" }));
+    await user.click(screen.getByRole("link", { name: "Playlist" }));
 
     expect(screen.getByRole("radio", { name: "Energetic" })).toBeChecked();
     expect(screen.getByTitle("Spotify player for your playlist")).toBeInTheDocument();

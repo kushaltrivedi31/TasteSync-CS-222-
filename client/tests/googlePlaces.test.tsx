@@ -1,10 +1,10 @@
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RecommendationResponse } from "../../shared/moods";
 import type { PlaceSearchResponse } from "../../shared/places";
 import type { CuisineTag } from "../../shared/restaurants";
-import { App } from "../src/App";
+import { renderApp } from "./renderApp";
 
 // Frontend tests mock HTTP; the server's Google calls are covered by server tests.
 const CALM: RecommendationResponse = {
@@ -124,7 +124,7 @@ afterEach(() => {
 
 async function showCalm() {
   const user = userEvent.setup();
-  render(<App />);
+  renderApp("/mood");
   await user.click(screen.getByRole("radio", { name: "Calm" }));
   await user.click(screen.getByRole("button", { name: "Get recommendations" }));
   await screen.findByRole("heading", { name: /feeling calm/i });

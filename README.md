@@ -9,6 +9,10 @@ it fits, and then finds restaurants for them.
 suggested food vibe → confirm or change it → get food recommendations → find restaurants for one
 of them (Google Maps search with a map, or the labeled Champaign-Urbana demo list).
 
+The app is split into pages for the start screen (`/`), mood picker (`/mood`), quiz (`/quiz`),
+playlist (`/playlist`), recommendations (`/recommendations`), and saved ideas (`/saved`). Browser
+Back/Forward works, and quiz and playlist answers stay in memory when moving between pages.
+
 Submission documents: [demo walkthrough](docs/demo-walkthrough.md),
 [acceptance checklist](docs/acceptance-checklist.md), and
 [usability study sheet](docs/usability-study.md).

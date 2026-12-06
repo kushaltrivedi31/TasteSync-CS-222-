@@ -3,9 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RecommendationResponse } from "../../shared/moods";
 import type { Place, PlaceSearchResponse } from "../../shared/places";
-import { App } from "../src/App";
 import { RestaurantMap } from "../src/components/RestaurantMap";
 import type { MapsLibraries } from "../src/maps/googleMaps";
+import { renderApp } from "./renderApp";
 
 /** Minimal stand-ins for the Maps JavaScript API classes RestaurantMap uses. */
 const created = {
@@ -179,7 +179,7 @@ describe("map and list selection", () => {
       ),
     );
     const user = userEvent.setup();
-    render(<App />);
+    renderApp("/mood");
     await user.click(screen.getByRole("radio", { name: "Calm" }));
     await user.click(screen.getByRole("button", { name: "Get recommendations" }));
     await user.click(await screen.findByRole("button", { name: "Find restaurants for Ramen" }));

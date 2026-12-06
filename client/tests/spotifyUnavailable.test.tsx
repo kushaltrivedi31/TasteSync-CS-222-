@@ -1,8 +1,8 @@
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { RecommendationResponse } from "../../shared/moods";
-import { App } from "../src/App";
+import { renderApp } from "./renderApp";
 import { SELECTED_MOOD_STORAGE_KEY } from "../src/moodStorage";
 
 const UPBEAT: RecommendationResponse = {
@@ -18,8 +18,7 @@ const UPBEAT: RecommendationResponse = {
 
 async function openPlaylistMode() {
   const user = userEvent.setup();
-  render(<App />);
-  await user.click(screen.getByRole("button", { name: /bring your spotify playlist/i }));
+  renderApp("/playlist");
   return user;
 }
 
@@ -59,7 +58,7 @@ describe("automatic Spotify mood detection (unavailable)", () => {
       vi.fn(async () => Response.json(UPBEAT)),
     );
     const user = userEvent.setup();
-    render(<App />);
+    renderApp("/mood");
 
     expect(screen.getByRole("radio", { name: "Upbeat" })).toBeChecked();
     await user.click(screen.getByRole("button", { name: "Get recommendations" }));

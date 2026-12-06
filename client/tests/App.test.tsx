@@ -1,8 +1,8 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { MOODS, type Mood, type RecommendationResponse } from "../../shared/moods";
-import { App } from "../src/App";
+import { renderApp } from "./renderApp";
 
 const FAKE_CUISINES = ["ramen", "pho", "sichuan"] as const;
 
@@ -68,24 +68,37 @@ function resultCards() {
 }
 
 describe("App", () => {
-  it("shows branding, all five moods, and an initial prompt", () => {
-    render(<App />);
+  it("shows the home page and separate starting points", () => {
+    renderApp("/");
 
     expect(screen.getByRole("banner")).toHaveTextContent("TasteSync");
-    expect(screen.getByRole("group", { name: /how are you feeling/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "How do you want to start?" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /pick your mood/i })).toHaveAttribute("href", "/mood");
+    expect(screen.getByRole("link", { name: /find your food vibe/i })).toHaveAttribute(
+      "href",
+      "/quiz",
+    );
+    expect(screen.getByRole("link", { name: /bring your spotify playlist/i })).toHaveAttribute(
+      "href",
+      "/playlist",
+    );
+    expect(screen.queryAllByRole("radio")).toHaveLength(0);
+  });
+
+  it("shows all five moods on their own page", () => {
+    renderApp("/mood");
+
+    expect(screen.getByRole("heading", { name: "Pick your mood" })).toBeInTheDocument();
     for (const label of ["Upbeat", "Calm", "Stressed", "Low-energy", "Adventurous"]) {
       expect(screen.getByRole("radio", { name: label })).not.toBeChecked();
     }
     expect(screen.getAllByRole("radio")).toHaveLength(MOODS.length);
-    expect(
-      screen.getByText(/choose a mood, finish the quiz, or describe a playlist above/i),
-    ).toBeInTheDocument();
   });
 
   it("asks for a mood instead of calling the API when none is selected", async () => {
     const fetchMock = mockSuccessfulFetch();
     const user = userEvent.setup();
-    render(<App />);
+    renderApp();
 
     await user.click(getButton());
 
@@ -100,7 +113,7 @@ describe("App", () => {
   it("calls the backend and shows three recommendations for the selected mood", async () => {
     const fetchMock = mockSuccessfulFetch();
     const user = userEvent.setup();
-    render(<App />);
+    renderApp();
 
     await user.click(screen.getByRole("radio", { name: "Stressed" }));
     await user.click(getButton());
@@ -124,12 +137,13 @@ describe("App", () => {
   it("saves and restores favorite recommendations", async () => {
     mockSuccessfulFetch();
     const user = userEvent.setup();
-    const firstRender = render(<App />);
+    const firstRender = renderApp();
 
     await user.click(screen.getByRole("radio", { name: "Calm" }));
     await user.click(getButton());
     await screen.findByRole("heading", { name: /feeling calm/i });
     await user.click(screen.getByRole("button", { name: "Save calm food 1 as favorites" }));
+    await user.click(screen.getByRole("link", { name: "Saved ideas" }));
 
     expect(screen.getByRole("region", { name: "Saved favorites" })).toHaveTextContent(
       "calm food 1",
@@ -137,10 +151,11 @@ describe("App", () => {
     expect(localStorage.getItem("tastesync:favorites")).toContain("calm-food-1");
 
     firstRender.unmount();
-    render(<App />);
+    renderApp();
     await user.click(screen.getByRole("radio", { name: "Calm" }));
     await user.click(getButton());
     await screen.findByRole("heading", { name: /feeling calm/i });
+    await user.click(screen.getByRole("link", { name: "Saved ideas" }));
     expect(screen.getByRole("region", { name: "Saved favorites" })).toHaveTextContent(
       "calm food 1",
     );
@@ -156,13 +171,14 @@ describe("App", () => {
   it("clears all saved favorites at once", async () => {
     mockSuccessfulFetch();
     const user = userEvent.setup();
-    render(<App />);
+    renderApp();
 
     await user.click(screen.getByRole("radio", { name: "Calm" }));
     await user.click(getButton());
     await screen.findByRole("heading", { name: /feeling calm/i });
     await user.click(screen.getByRole("button", { name: "Save calm food 1 as favorites" }));
     await user.click(screen.getByRole("button", { name: "Save calm food 2 as favorites" }));
+    await user.click(screen.getByRole("link", { name: "Saved ideas" }));
     expect(screen.getByRole("region", { name: "Saved favorites" })).toHaveTextContent(
       "calm food 1",
     );
@@ -179,7 +195,7 @@ describe("App", () => {
   it("keeps recent recommendations across reloads and can clear the history", async () => {
     mockSuccessfulFetch();
     const user = userEvent.setup();
-    const firstRender = render(<App />);
+    const firstRender = renderApp();
 
     await user.click(screen.getByRole("radio", { name: "Calm" }));
     await user.click(getButton());
@@ -187,18 +203,18 @@ describe("App", () => {
     expect(localStorage.getItem("tastesync:recommendation-history")).toContain("calm-food-1");
 
     firstRender.unmount();
-    render(<App />);
+    renderApp();
     await user.click(screen.getByRole("radio", { name: "Upbeat" }));
     await user.click(getButton());
     await screen.findByRole("heading", { name: /feeling upbeat/i });
+    await user.click(screen.getByRole("link", { name: "Saved ideas" }));
 
-    await user.click(screen.getByText("Recent recommendations (2)"));
     expect(screen.getByRole("list", { name: "Recent recommendations" })).toHaveTextContent(
       /Calm: calm food 1, calm food 2, calm food 3/,
     );
 
     await user.click(screen.getByRole("button", { name: "Clear history" }));
-    expect(screen.queryByText("Recent recommendations (2)")).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Recent recommendations" })).not.toBeInTheDocument();
     expect(JSON.parse(localStorage.getItem("tastesync:recommendation-history") ?? "null")).toEqual(
       [],
     );
@@ -207,7 +223,7 @@ describe("App", () => {
   it("filters food ideas by available dietary options", async () => {
     mockSuccessfulFetch();
     const user = userEvent.setup();
-    render(<App />);
+    renderApp();
 
     await user.click(screen.getByRole("radio", { name: "Calm" }));
     await user.click(getButton());
@@ -224,14 +240,15 @@ describe("App", () => {
   it("supports choosing a mood with the keyboard", async () => {
     mockSuccessfulFetch();
     const user = userEvent.setup();
-    render(<App />);
+    renderApp("/");
 
-    // Tab past the three "How do you want to start?" choices into the mood group.
     await user.tab();
-    expect(screen.getByRole("button", { name: /pick your mood/i })).toHaveFocus();
+    expect(screen.getByRole("link", { name: "TasteSync home" })).toHaveFocus();
     await user.tab();
+    expect(screen.getByRole("link", { name: "Start" })).toHaveFocus();
     await user.tab();
-    expect(screen.getByRole("button", { name: /bring your spotify playlist/i })).toHaveFocus();
+    expect(screen.getByRole("link", { name: "Mood" })).toHaveFocus();
+    await user.keyboard("[Enter]");
     await user.tab();
     expect(screen.getByRole("radio", { name: "Upbeat" })).toHaveFocus();
     await user.keyboard("[Space]");
@@ -247,7 +264,7 @@ describe("App", () => {
   it("updates results after changing the mood", async () => {
     mockSuccessfulFetch();
     const user = userEvent.setup();
-    render(<App />);
+    renderApp();
 
     await user.click(screen.getByRole("radio", { name: "Upbeat" }));
     await user.click(getButton());
@@ -257,42 +274,39 @@ describe("App", () => {
     expect(screen.getByRole("radio", { name: "Upbeat" })).toHaveFocus();
 
     await user.click(screen.getByRole("radio", { name: "Adventurous" }));
-    // Old results stay labeled with their own mood until the user asks again.
-    expect(screen.getByRole("heading", { name: /feeling upbeat/i })).toBeInTheDocument();
-    expect(screen.getByText(/you've selected/i)).toHaveTextContent("Adventurous");
-
     await user.click(getButton());
     expect(
       await screen.findByRole("heading", { name: /feeling adventurous/i }),
     ).toBeInTheDocument();
     expect(resultCards()[0]).toHaveTextContent("adventurous food 1");
-    expect(screen.queryByText(/you've selected/i)).not.toBeInTheDocument();
   });
 
   it("shows a loading state while the request is in flight", async () => {
     const { pending } = mockDeferredFetch();
     const user = userEvent.setup();
-    render(<App />);
+    renderApp();
 
     await user.click(screen.getByRole("radio", { name: "Low-energy" }));
     await user.click(getButton());
 
     expect(screen.getByText(/finding ideas for when you're feeling low-energy/i)).toBeVisible();
-    expect(getButton()).toBeDisabled();
-    expect(getButton()).toHaveTextContent(/finding food/i);
+    expect(screen.getByRole("region", { name: "Your recommendations" })).toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
 
     pending[0]!.resolve(jsonResponse(fakeResult("low-energy")));
     expect(await screen.findByRole("heading", { name: /feeling low-energy/i })).toBeInTheDocument();
-    expect(getButton()).toBeEnabled();
   });
 
   it("never labels results with the wrong mood when requests overlap", async () => {
     const { pending } = mockDeferredFetch();
     const user = userEvent.setup();
-    render(<App />);
+    renderApp();
 
     await user.click(screen.getByRole("radio", { name: "Upbeat" }));
     await user.click(getButton());
+    await user.click(screen.getByRole("link", { name: "Mood" }));
     await user.click(screen.getByRole("radio", { name: "Calm" }));
     await user.click(getButton());
 
@@ -309,14 +323,16 @@ describe("App", () => {
   it("shows the in-flight mood, not the newly selected one, while loading", async () => {
     const { pending } = mockDeferredFetch();
     const user = userEvent.setup();
-    render(<App />);
+    renderApp();
 
     await user.click(screen.getByRole("radio", { name: "Upbeat" }));
     await user.click(getButton());
+    await user.click(screen.getByRole("link", { name: "Mood" }));
     await user.click(screen.getByRole("radio", { name: "Stressed" }));
 
+    expect(screen.getByRole("radio", { name: "Stressed" })).toBeChecked();
+    await user.click(screen.getByRole("link", { name: "Recommendations" }));
     expect(screen.getByText(/feeling upbeat…/i)).toBeInTheDocument();
-    expect(screen.getByText(/you've selected/i)).toHaveTextContent("Stressed");
 
     pending[0]!.resolve(jsonResponse(fakeResult("upbeat")));
     expect(await screen.findByRole("heading", { name: /feeling upbeat/i })).toBeInTheDocument();
@@ -331,7 +347,7 @@ describe("App", () => {
       .mockResolvedValueOnce(jsonResponse(fakeResult("calm")));
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
-    render(<App />);
+    renderApp();
 
     await user.click(screen.getByRole("radio", { name: "Calm" }));
     await user.click(getButton());
@@ -349,7 +365,7 @@ describe("App", () => {
   it("explains when the backend cannot be reached", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
     const user = userEvent.setup();
-    render(<App />);
+    renderApp();
 
     await user.click(screen.getByRole("radio", { name: "Upbeat" }));
     await user.click(getButton());
@@ -363,7 +379,7 @@ describe("App", () => {
   it("rejects a response for a different mood than requested", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(fakeResult("calm"))));
     const user = userEvent.setup();
-    render(<App />);
+    renderApp();
 
     await user.click(screen.getByRole("radio", { name: "Upbeat" }));
     await user.click(getButton());

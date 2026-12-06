@@ -1,9 +1,9 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { MOODS } from "../../shared/moods";
-import { App } from "../src/App";
 import { SELECTED_MOOD_STORAGE_KEY, loadSelectedMood } from "../src/moodStorage";
+import { renderApp } from "./renderApp";
 
 function checkedRadio() {
   return screen.getAllByRole("radio").find((radio) => (radio as HTMLInputElement).checked);
@@ -15,18 +15,16 @@ describe("remembering the selected mood", () => {
     vi.stubGlobal("fetch", fetchMock);
     window.localStorage.setItem(SELECTED_MOOD_STORAGE_KEY, "stressed");
 
-    render(<App />);
+    renderApp("/mood");
 
     expect(screen.getByRole("radio", { name: "Stressed" })).toBeChecked();
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(
-      screen.getByText(/choose a mood, finish the quiz, or describe a playlist above/i),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Pick your mood" })).toBeInTheDocument();
   });
 
   it("saves the selection whenever it changes", async () => {
     const user = userEvent.setup();
-    render(<App />);
+    renderApp("/mood");
 
     await user.click(screen.getByRole("radio", { name: "Calm" }));
     expect(window.localStorage.getItem(SELECTED_MOOD_STORAGE_KEY)).toBe("calm");
@@ -41,7 +39,7 @@ describe("remembering the selected mood", () => {
     window.localStorage.setItem(SELECTED_MOOD_STORAGE_KEY, value);
     const user = userEvent.setup();
 
-    render(<App />);
+    renderApp("/mood");
 
     expect(loadSelectedMood()).toBeNull();
     expect(checkedRadio()).toBeUndefined();
@@ -81,7 +79,7 @@ describe("remembering the selected mood", () => {
     );
     const user = userEvent.setup();
 
-    render(<App />);
+    renderApp("/mood");
     expect(checkedRadio()).toBeUndefined();
 
     await user.click(screen.getByRole("radio", { name: "Adventurous" }));

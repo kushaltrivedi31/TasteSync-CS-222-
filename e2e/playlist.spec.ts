@@ -22,7 +22,7 @@ async function stubSpotify(page: Page, mode: "stub" | "blocked") {
 
 async function openPlaylistFlow(page: Page) {
   await page.goto("/");
-  await page.getByRole("button", { name: /Bring your Spotify playlist/ }).click();
+  await page.getByRole("link", { name: /Bring your Spotify playlist/ }).click();
 }
 
 test("playlist link → embed → description → confirmed vibe → recommendations and restaurants", async ({
