@@ -47,7 +47,7 @@ What those suites cover:
 - [x] The automatic Spotify detection notice says "Not available", has no connect button, and
       makes no requests.
 - [x] Favorites save, restore, remove, and clear. History keeps five entries and can be cleared.
-      The dietary filter works, with an empty state.
+      The dietary filter works, with an empty state (component and browser tests).
 - [x] Demo restaurants: results, empty results, unsupported city, empty city, retry after a
       failure, and overlapping lookups.
 - [x] Google mode (mocked): city and location searches, not configured, quota, provider error,

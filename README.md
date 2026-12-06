@@ -989,10 +989,9 @@ Details:
 - TasteSync isn't hosted anywhere yet. The production server (see [Deploying](#deploying)) has
   been checked locally and by automated tests, not on a real host.
 - The Playwright tests cover the main flows (manual, quiz, and playlist), keyboard-only mood
-  selection, and Google ratings and hours in Chromium, with mocked Google responses, a stubbed
-  Spotify player, and no real map. Favorites, history, the
-  dietary filter, and network and server error states are covered by component tests with
-  mocked HTTP.
+  selection, Google ratings and hours, and favorites, history, and dietary filtering in Chromium,
+  with mocked Google responses, a stubbed Spotify player, and no real map. Network and server
+  error states are covered by component tests with mocked HTTP.
 - The mood pairings are subjective team choices and have not been evaluated with users yet.
 
 ## Phase 2 checklist
