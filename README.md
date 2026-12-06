@@ -929,8 +929,9 @@ Things that only a real key can confirm (pending):
 ## Deploying
 
 TasteSync isn't hosted anywhere yet, but it's ready to run as a single Node.js server on any host
-with Node 22.12 or newer (a virtual machine, or a platform that runs `npm` commands). One process
-serves the API under `/api` and the built web app for every other path.
+with Node 22.12 or newer (a virtual machine, or a platform that runs `npm` commands), or as a
+Docker container. One process serves the API under `/api` and the built web app for every other
+path.
 
 1. **Build-time settings.** `VITE_GOOGLE_MAPS_API_KEY` and `VITE_GOOGLE_MAPS_MAP_ID` are copied
    into the client when it's built, so set them (in `.env` or the host's build environment)
@@ -949,6 +950,22 @@ serves the API under `/api` and the built web app for every other path.
    to the browser key's website restrictions. Restrict the server key to the host's outgoing IP
    address if it has a fixed one. Many platforms don't, so keep the key's API restriction and
    the Google Cloud quotas from [Google Maps setup](#google-maps-setup) in place.
+
+### Docker
+
+From the repository root, build and run the production image:
+
+```sh
+docker build -t tastesync .
+docker run --rm -p 3001:3001 tastesync
+```
+
+The container defaults to port `3001`; a hosting platform can override it with `PORT`. To include
+the map preview, pass `VITE_GOOGLE_MAPS_API_KEY` and, optionally,
+`VITE_GOOGLE_MAPS_MAP_ID` as build arguments. The browser key is included in the built client and
+is public by design, so restrict it to the deployed website and Maps JavaScript API. Pass
+`GOOGLE_PLACES_API_KEY` only as a runtime secret in the hosting platform, never as a build
+argument. Without that server key, the labeled Champaign-Urbana demo list remains available.
 
 Details:
 
