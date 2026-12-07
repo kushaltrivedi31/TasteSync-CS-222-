@@ -12,6 +12,7 @@ test("choose a mood and get recommendations using only the keyboard", async ({ p
     page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Mood" }),
   ).toBeFocused();
   await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Pick your mood" })).toBeFocused();
   await page.keyboard.press("Tab");
 
   const upbeat = page.getByRole("radio", { name: "Upbeat" });
