@@ -882,6 +882,11 @@ button {
   cursor: pointer;
 }
 
+.page-screen > .button-text {
+  display: inline-flex;
+  margin-top: var(--space-3);
+}
+
 .near-me-note .button-text {
   min-height: 0;
   padding: 0;
