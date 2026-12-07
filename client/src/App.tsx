@@ -57,6 +57,14 @@ type Page = "home" | "mood" | "quiz" | "playlist" | "recommendations" | "saved" 
 const VALIDATION_ERROR_ID = "mood-error";
 const RESTAURANT_PANEL_ID = "restaurant-panel";
 
+function focusMoodPicker(fieldset: HTMLFieldSetElement | null) {
+  const radio =
+    fieldset?.querySelector<HTMLInputElement>("input[type=radio]:checked") ??
+    fieldset?.querySelector<HTMLInputElement>("input[type=radio]");
+  radio?.focus();
+  fieldset?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
 function pageFor(pathname: string): Page {
   switch (pathname) {
     case "/":
@@ -131,6 +139,7 @@ function TasteSyncApp() {
   const restaurantPanelRef = useRef<HTMLElement>(null);
   const pageHeadingRef = useRef<HTMLHeadingElement>(null);
   const previousPathRef = useRef(location.pathname);
+  const focusPickerAfterNavigationRef = useRef(false);
 
   // Cancel any in-flight request if the app unmounts.
   useEffect(() => () => controllerRef.current?.abort(), []);
@@ -138,7 +147,12 @@ function TasteSyncApp() {
   useEffect(() => {
     if (previousPathRef.current !== location.pathname) {
       previousPathRef.current = location.pathname;
-      pageHeadingRef.current?.focus();
+      if (focusPickerAfterNavigationRef.current) {
+        focusPickerAfterNavigationRef.current = false;
+        focusMoodPicker(pickerRef.current);
+      } else {
+        pageHeadingRef.current?.focus();
+      }
     }
   }, [location.pathname]);
 
@@ -197,20 +211,11 @@ function TasteSyncApp() {
     }
   }
 
-  function focusPicker() {
-    const fieldset = pickerRef.current;
-    const radio =
-      fieldset?.querySelector<HTMLInputElement>("input[type=radio]:checked") ??
-      fieldset?.querySelector<HTMLInputElement>("input[type=radio]");
-    radio?.focus();
-    fieldset?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
-
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedMood) {
       setShowValidation(true);
-      focusPicker();
+      focusMoodPicker(pickerRef.current);
       return;
     }
     void loadRecommendations({ mood: selectedMood, source: "manual" });
@@ -231,8 +236,8 @@ function TasteSyncApp() {
   }
 
   function chooseDifferentMood() {
+    focusPickerAfterNavigationRef.current = true;
     navigate("/mood");
-    requestAnimationFrame(focusPicker);
   }
 
   function currentWhere(
