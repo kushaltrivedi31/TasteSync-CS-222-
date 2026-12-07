@@ -758,10 +758,9 @@ function TasteSyncApp() {
 
       <footer className="site-footer">
         <p>
-          Mood-to-food pairings, the food vibe quiz, and the playlist questions are curated, playful
-          design choices, not scientific findings or medical, nutritional, or psychological advice.
-          Restaurant results come from Google Maps when it&apos;s set up, or from a labeled{" "}
-          {DEMO_AREA.name} demo list that may be out of date.
+          Food pairings, quiz results, and playlist questions are playful suggestions—not scientific
+          or health advice. Restaurant results use Google Maps when available, or a potentially
+          outdated {DEMO_AREA.name} demo list.
         </p>
       </footer>
     </div>
