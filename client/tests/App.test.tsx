@@ -220,6 +220,100 @@ describe("App", () => {
     );
   });
 
+  it("hides a food idea in this browser and can show it again", async () => {
+    mockSuccessfulFetch();
+    const user = userEvent.setup();
+    const firstRender = renderApp();
+
+    await user.click(screen.getByRole("radio", { name: "Calm" }));
+    await user.click(getButton());
+    await screen.findByRole("heading", { name: /feeling calm/i });
+    await user.click(screen.getByRole("button", { name: "Hide calm food 1" }));
+
+    expect(resultCards()).toHaveLength(2);
+    expect(screen.queryByRole("heading", { name: "calm food 1" })).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(localStorage.getItem("tastesync:skipped-foods")).toContain("calm-food-1"),
+    );
+
+    firstRender.unmount();
+    renderApp();
+    await user.click(screen.getByRole("radio", { name: "Calm" }));
+    await user.click(getButton());
+    await screen.findByRole("heading", { name: /feeling calm/i });
+    expect(resultCards()).toHaveLength(2);
+
+    await user.click(screen.getByRole("button", { name: "Show hidden ideas (1)" }));
+    expect(resultCards()).toHaveLength(3);
+    expect(resultCards()[0]).toHaveTextContent("calm food 1");
+    await waitFor(() =>
+      expect(JSON.parse(localStorage.getItem("tastesync:skipped-foods") ?? "null")).toEqual([]),
+    );
+  });
+
+  it("explains when every matching idea is hidden", async () => {
+    mockSuccessfulFetch();
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.click(screen.getByRole("radio", { name: "Calm" }));
+    await user.click(getButton());
+    await screen.findByRole("heading", { name: /feeling calm/i });
+    await user.click(screen.getByRole("button", { name: "Hide calm food 1" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Food preference" }), "vegan");
+
+    expect(screen.getByText(/every matching idea is hidden/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pick one for me" })).toBeDisabled();
+    expect(screen.queryByText(/no food ideas match this preference/i)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Show hidden ideas (1)" }));
+    expect(resultCards()).toHaveLength(1);
+    expect(resultCards()[0]).toHaveTextContent("calm food 1");
+  });
+
+  it("picks one visible idea at random, then a different one", async () => {
+    mockSuccessfulFetch();
+    const random = vi.spyOn(Math, "random").mockReturnValue(0);
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.click(screen.getByRole("radio", { name: "Calm" }));
+    await user.click(getButton());
+    await screen.findByRole("heading", { name: /feeling calm/i });
+    await user.click(screen.getByRole("button", { name: "Pick one for me" }));
+
+    expect(screen.getByText(/tastesync picked/i)).toHaveTextContent("calm food 1");
+    expect(resultCards()[0]).toHaveAttribute("data-picked", "true");
+    expect(resultCards()[0]).toHaveTextContent("Picked for you");
+    expect(screen.getByText(/chooses at random from the ideas still showing/i)).toBeInTheDocument();
+
+    random.mockReturnValue(0);
+    await user.click(screen.getByRole("button", { name: "Pick again" }));
+    expect(screen.getByText(/tastesync picked/i)).toHaveTextContent("calm food 2");
+    expect(resultCards()[1]).toHaveAttribute("data-picked", "true");
+    expect(resultCards()[0]).not.toHaveAttribute("data-picked");
+  });
+
+  it("copies an idea and reports when the clipboard is blocked", async () => {
+    mockSuccessfulFetch();
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.click(screen.getByRole("radio", { name: "Calm" }));
+    await user.click(getButton());
+    await screen.findByRole("heading", { name: /feeling calm/i });
+    await user.click(screen.getByRole("button", { name: "Copy calm food 2 to share" }));
+
+    expect(await screen.findByText(/copied “calm food 2” to the clipboard/i)).toBeInTheDocument();
+    expect(await navigator.clipboard.readText()).toBe(
+      "TasteSync idea for a calm mood: calm food 2. Reason 2 this fits a calm mood.",
+    );
+
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValueOnce(new Error("denied"));
+    await user.click(screen.getByRole("button", { name: "Copy calm food 1 to share" }));
+    expect(await screen.findByText(/couldn't copy “calm food 1”/i)).toBeInTheDocument();
+  });
+
   it("filters food ideas by available dietary options", async () => {
     mockSuccessfulFetch();
     const user = userEvent.setup();

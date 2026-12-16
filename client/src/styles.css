@@ -560,6 +560,79 @@ button {
   margin-bottom: var(--space-4);
 }
 
+.decision-tools {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.decision-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.decision-actions .button-text {
+  min-height: 2.75rem;
+}
+
+.decision-note,
+.decision-status {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.9375rem;
+}
+
+.decision-status:empty {
+  display: none;
+}
+
+.decision-status p {
+  margin: 0;
+}
+
+.decision-status p + p {
+  margin-top: var(--space-2);
+}
+
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: auto;
+}
+
+.recommendation-card .button-small {
+  align-self: center;
+  margin-top: 0;
+}
+
+.recommendation-card .button-text {
+  min-height: 2.5rem;
+  padding: var(--space-1) var(--space-2);
+}
+
+.recommendation-card[data-picked="true"] {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+
+.picked-badge {
+  display: inline-block;
+  margin-left: var(--space-2);
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+  font-size: 0.75rem;
+  font-weight: 800;
+  line-height: 1.4;
+  vertical-align: middle;
+}
+
 .selection-note {
   margin-top: var(--space-4);
   padding: var(--space-3) var(--space-4);
@@ -616,11 +689,6 @@ button {
   min-height: 2.5rem;
   padding: var(--space-1) var(--space-4);
   font-size: 0.9375rem;
-}
-
-.recommendation-card .button-small {
-  align-self: flex-start;
-  margin-top: auto;
 }
 
 .recommendation-card[data-active="true"] {

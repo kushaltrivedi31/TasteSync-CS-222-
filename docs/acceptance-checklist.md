@@ -48,6 +48,10 @@ What those suites cover:
       makes no requests.
 - [x] Favorites save, restore, remove, and clear. History keeps five entries and can be cleared.
       The dietary filter works, with an empty state (component and browser tests).
+- [x] Not this hides an idea and keeps it hidden after reload. Show hidden ideas restores it.
+      Pick one for me marks one card and says the choice was random; Pick again marks a different
+      card. Copy idea writes the mood, food, and reason, and a blocked clipboard is reported.
+      Hiding the idea whose restaurants are open clears those results.
 - [x] Demo restaurants: results, empty results, unsupported city, empty city, retry after a
       failure, and overlapping lookups.
 - [x] Google mode (mocked): city and location searches, not configured, quota, provider error,

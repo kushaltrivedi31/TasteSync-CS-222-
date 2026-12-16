@@ -12,6 +12,7 @@ import {
 } from "../../shared/moods";
 import { DEFAULT_CITY_INPUT, DEMO_AREA } from "../../shared/restaurants";
 import { RecommendationError, fetchRecommendations } from "./api";
+import { DecisionTools } from "./components/DecisionTools";
 import { FoodVibeQuiz } from "./components/FoodVibeQuiz";
 import { MoodPicker } from "./components/MoodPicker";
 import { PlaylistVibe } from "./components/PlaylistVibe";
@@ -22,6 +23,8 @@ import type { SuggestionConfirmation } from "./components/SuggestionResult";
 import { LocationError, getCurrentLocation } from "./geolocation";
 import { loadFavoriteRecommendations, saveFavoriteRecommendations } from "./favoritesStorage";
 import { loadSelectedMood, saveSelectedMood } from "./moodStorage";
+import { pickOne, shareIdeaText } from "./pickRecommendation";
+import { loadSkippedFoodIds, saveSkippedFoodIds } from "./skippedFoods";
 import {
   loadRecommendationHistory,
   MAX_RECOMMENDATION_HISTORY,
@@ -117,6 +120,9 @@ function TasteSyncApp() {
   const [favorites, setFavorites] = useState<FoodRecommendation[]>(loadFavoriteRecommendations);
   const [history, setHistory] = useState<RecommendationResponse[]>(loadRecommendationHistory);
   const [dietaryFilter, setDietaryFilter] = useState<DietaryOption | "all">("all");
+  const [skippedIds, setSkippedIds] = useState<string[]>(loadSkippedFoodIds);
+  const [pickedId, setPickedId] = useState<string | null>(null);
+  const [copyNotice, setCopyNotice] = useState<string | null>(null);
 
   const [restaurantSource, setRestaurantSource] = useState<RestaurantSource>("google");
   const [city, setCity] = useState(DEFAULT_CITY_INPUT);
@@ -127,12 +133,18 @@ function TasteSyncApp() {
   const [locationError, setLocationError] = useState<string | null>(null);
   const restaurants = useRestaurantSearch();
   const favoriteIds = new Set(favorites.map((favorite) => favorite.id));
-  const visibleRecommendations =
+  const matchingRecommendations =
     request.status === "success"
       ? request.result.recommendations.filter(
           (item) => dietaryFilter === "all" || item.dietaryOptions?.includes(dietaryFilter),
         )
       : [];
+  const skippedIdSet = new Set(skippedIds);
+  const visibleRecommendations = matchingRecommendations.filter(
+    (item) => !skippedIdSet.has(item.id),
+  );
+  const hiddenCount = matchingRecommendations.length - visibleRecommendations.length;
+  const pickedItem = visibleRecommendations.find((item) => item.id === pickedId) ?? null;
 
   const controllerRef = useRef<AbortController | null>(null);
   const pickerRef = useRef<HTMLFieldSetElement>(null);
@@ -144,6 +156,7 @@ function TasteSyncApp() {
   // Cancel any in-flight request if the app unmounts.
   useEffect(() => () => controllerRef.current?.abort(), []);
   useEffect(() => saveRecommendationHistory(history), [history]);
+  useEffect(() => saveSkippedFoodIds(skippedIds), [skippedIds]);
   useEffect(() => {
     if (previousPathRef.current !== location.pathname) {
       previousPathRef.current = location.pathname;
@@ -164,6 +177,8 @@ function TasteSyncApp() {
     // Restaurant results belong to the old recommendations.
     restaurants.reset();
 
+    setPickedId(null);
+    setCopyNotice(null);
     setRequest({ status: "loading", choice });
     navigate("/recommendations");
     try {
@@ -196,6 +211,44 @@ function TasteSyncApp() {
 
   function clearRecommendationHistory() {
     setHistory([]);
+  }
+
+  function skipRecommendation(item: FoodRecommendation) {
+    setSkippedIds((current) => (current.includes(item.id) ? current : [...current, item.id]));
+    if (pickedId === item.id) setPickedId(null);
+    const activeSearch = restaurants.state;
+    if (activeSearch.status !== "idle" && activeSearch.target.recommendation.id === item.id) {
+      restaurants.reset();
+    }
+  }
+
+  function showHiddenIdeas() {
+    if (request.status !== "success") return;
+    const matching = new Set(matchingRecommendations.map((item) => item.id));
+    setSkippedIds((current) => current.filter((id) => !matching.has(id)));
+  }
+
+  function handlePickOne() {
+    const alternatives = visibleRecommendations.filter((item) => item.id !== pickedId);
+    const pool = alternatives.length > 0 ? alternatives : visibleRecommendations;
+    const choice = pickOne(pool);
+    if (!choice) return;
+    setPickedId(choice.id);
+    setCopyNotice(null);
+  }
+
+  async function copyIdea(item: FoodRecommendation) {
+    if (request.status !== "success") return;
+    const text = shareIdeaText(moodLabel(request.result.mood), item);
+    try {
+      if (!navigator.clipboard?.writeText) {
+        throw new Error("Clipboard is not available");
+      }
+      await navigator.clipboard.writeText(text);
+      setCopyNotice(`Copied “${item.name}” to the clipboard.`);
+    } catch {
+      setCopyNotice(`Couldn't copy “${item.name}”. Clipboard access was blocked.`);
+    }
   }
 
   function handleDietaryFilterChange(value: string) {
@@ -626,10 +679,22 @@ function TasteSyncApp() {
                 </div>
               </form>
 
+              <DecisionTools
+                canPick={visibleRecommendations.length > 0}
+                hasPick={pickedItem !== null}
+                hiddenCount={hiddenCount}
+                pickedName={pickedItem?.name ?? null}
+                copyNotice={copyNotice}
+                onPick={handlePickOne}
+                onShowHidden={showHiddenIdeas}
+              />
               <RecommendationList
                 items={visibleRecommendations}
                 favoriteIds={favoriteIds}
+                pickedId={pickedItem?.id}
                 onToggleFavorite={toggleFavorite}
+                onSkip={skipRecommendation}
+                onCopy={(item) => void copyIdea(item)}
                 activeId={
                   restaurantState.status === "idle"
                     ? undefined
@@ -638,10 +703,15 @@ function TasteSyncApp() {
                 restaurantPanelId={RESTAURANT_PANEL_ID}
                 onFindRestaurants={(item) => findRestaurants(item)}
               />
-              {visibleRecommendations.length === 0 && (
+              {visibleRecommendations.length === 0 && hiddenCount === 0 && (
                 <p className="dietary-empty" role="status">
                   No food ideas match this preference. Choose another filter to see all available
                   ideas.
+                </p>
+              )}
+              {visibleRecommendations.length === 0 && hiddenCount > 0 && (
+                <p className="dietary-empty" role="status">
+                  Every matching idea is hidden. Show hidden ideas to see them again.
                 </p>
               )}
 

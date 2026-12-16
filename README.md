@@ -24,7 +24,8 @@ CS 222 project. **Current status:** Phase 1 (manual mood → food recommendation
 Phase 2, the **food vibe quiz**, **Bring your Spotify playlist** (Spotify's embed player plus
 three questions you answer about the playlist), **Google restaurant search with a map** (with
 optional ratings, price levels, and hours), and the labeled **Champaign-Urbana demo list** are
-done, along with saved favorites, recent recommendations, and a vegetarian/vegan filter. The app
+done, along with saved favorites, recent recommendations, a vegetarian/vegan filter, and a way
+to hide an idea, pick one at random, or copy it to share. The app
 can run as a single production server (see [Deploying](#deploying)), but it isn't hosted anywhere
 yet. **Automatic** Spotify mood detection (reading or analyzing listening data) is **not
 implemented**: Spotify's current Developer Policy and API access don't permit it for this app, so
@@ -128,6 +129,18 @@ Priya Agrawal, Ayaan Chawla, Kushal Trivedi, and Vidur Jannapureddy
   `localStorage`; they are not synced or sent to the server.
 - A compact, five-entry history of recommendation sets is also stored locally. Expand **Recent
   recommendations** to review it or clear it.
+
+### Implemented: choosing among the ideas
+
+- **Not this** on a food card hides that idea in this browser. Hidden ideas stay out of later
+  results until **Show hidden ideas**. The list is stored in `localStorage` under
+  `tastesync:skipped-foods` and is never sent to the server. Hiding the idea whose restaurants
+  are open also clears those restaurant results.
+- **Pick one for me** chooses at random from the ideas still showing, highlights that card with
+  **Picked for you**, and says the choice was random. **Pick again** chooses a different idea
+  when more than one is left. It does not invent a new food.
+- **Copy idea** copies a short line (mood, food, and the reason) so it can be pasted into a
+  message. If the browser blocks the clipboard, the page says so instead of failing silently.
 
 ### Implemented: dietary options filter
 
@@ -317,18 +330,23 @@ push and pull request, then uploads `client/coverage/` and `server/coverage/` as
     appear under **Saved favorites**. Reload and request recommendations again: they're still
     there. Remove one, then select **Clear all favorites**. Expand **Recent recommendations** to
     see earlier result sets, then select **Clear history**.
-13. Dietary filter: with Calm results showing, set **Food preference** to **Vegan options**. Only
+13. Choosing among the ideas: select **Not this** on one card. It disappears, and a reload keeps
+    it hidden. Select **Show hidden ideas** to bring it back. Select **Pick one for me**: one
+    card is marked **Picked for you**, and the note says the choice was random. Select **Pick
+    again** and a different card is marked. Select **Copy idea** and paste somewhere: the text
+    names the mood, the food, and the reason.
+14. Dietary filter: with Calm results showing, set **Food preference** to **Vegan options**. Only
     **Mediterranean mezze** stays, and the note under the filter says the tags aren't menu or
     allergy guarantees. Set it back to **All food ideas**.
-14. Google search **without keys**: choose **Google Maps search** and **Find restaurants**. A
+15. Google search **without keys**: choose **Google Maps search** and **Find restaurants**. A
     "Google restaurant search isn't available" message appears, with a button to switch to the
     labeled demo list.
-15. Google search **with keys** (pending live verification): see the checklist in
+16. Google search **with keys** (pending live verification): see the checklist in
     [Google verification status](#google-verification-status).
-16. Production build: stop `npm run dev`, run `npm run build` and then `npm start`, and open
+17. Production build: stop `npm run dev`, run `npm run build` and then `npm start`, and open
     <http://localhost:3001>. The whole app works from that one server, and opening
     <http://localhost:3001/any/path> or reloading still shows the app.
-17. Playlist: select **Bring your Spotify playlist**. Paste `https://example.com/x` and select
+18. Playlist: select **Bring your Spotify playlist**. Paste `https://example.com/x` and select
     **Show playlist**: an error explains that only open.spotify.com playlist links work, and no
     player appears. Paste a real public playlist link: Spotify's player appears with a note that
     private playlists might not display. Answer the three questions (try **See my food vibe**
@@ -367,11 +385,13 @@ push and pull request, then uploads `client/coverage/` and `server/coverage/` as
 │   │   ├── maps/googleMaps.ts      # Maps JavaScript API loader and browser config
 │   │   ├── moodStorage.ts   # Remembers the last manually selected mood in localStorage
 │   │   ├── favoritesStorage.ts     # Saved favorite recommendations in localStorage
+│   │   ├── skippedFoods.ts         # Food ideas hidden with "Not this"
+│   │   ├── pickRecommendation.ts   # Random pick among the ideas still showing, and share text
 │   │   ├── recommendationHistory.ts  # The last five recommendation sets in localStorage
 │   │   ├── restaurantDistance.ts   # Straight-line distance and nearest-first sorting
 │   │   ├── placeDetails.ts  # Formats Google ratings and price levels
 │   │   └── components/      # MoodPicker, FoodVibeQuiz, PlaylistVibe, SuggestionResult,
-│   │                        # RecommendationList, RestaurantPanel, RestaurantMap,
+│   │                        # DecisionTools, RecommendationList, RestaurantPanel, RestaurantMap,
 │   │                        # SpotifyUnavailableNotice
 │   ├── tests/               # React Testing Library tests (HTTP is mocked)
 │   └── vite.config.ts       # Dev/preview proxy for /api and Vitest config
@@ -984,8 +1004,9 @@ Details:
 
 ## Known limitations
 
-- Recommendations are fixed. Each mood always returns the same three items in the same order,
-  with no variety or personalization.
+- Recommendations are still a fixed set of three foods per mood, in a fixed order. **Not this**
+  hides ones you don't want, and **Pick one for me** chooses at random from what's left, but
+  TasteSync does not generate new foods.
 - The demo restaurant list only covers a small, manually checked Champaign-Urbana list, and it can
   go out of date. Champaign and Urbana are treated as one area, and the city aliases are a fixed
   list (nearby towns such as Savoy aren't recognized).
@@ -1000,7 +1021,7 @@ Details:
 - There is no automatic music analysis or Spotify account connection (see above), saved
   restaurant search history, or accounts. Favorites and recent recommendation sets are stored
   locally in the browser only, and they appear under the results after you request
-  recommendations.
+  recommendations. Hidden ideas (`tastesync:skipped-foods`) are stored the same way.
 - The playlist feature relies on Spotify's embed player. TasteSync can't tell whether a playlist
   is public or available, so a private or deleted playlist may show Spotify's own error inside
   the player. The playlist embed has only been checked against a local stand-in page in
@@ -1010,7 +1031,8 @@ Details:
 - TasteSync isn't hosted anywhere yet. The production server (see [Deploying](#deploying)) has
   been checked locally and by automated tests, not on a real host.
 - The Playwright tests cover the main flows (manual, quiz, and playlist), keyboard-only mood
-  selection, Google ratings and hours, and favorites, history, and dietary filtering in Chromium,
+  selection, Google ratings and hours, favorites, history, dietary filtering, and choosing among
+  the ideas (hide, pick, and copy) in Chromium,
   with mocked Google responses, a stubbed Spotify player, and no real map. Network and server
   error states are covered by component tests with mocked HTTP.
 - The mood pairings are subjective team choices and have not been evaluated with users yet.
