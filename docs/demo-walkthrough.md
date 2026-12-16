@@ -11,8 +11,8 @@ npm run build
 npm start            # one server for the app and API: http://localhost:3001
 ```
 
-Use a fresh browser profile or clear site data first, so no remembered mood, favorites, or
-history are left over. For Google results and the map, add the keys from the README's
+Use a fresh browser profile or clear site data first, so no remembered mood, favorites, hidden
+ideas, or history are left over. For Google results and the map, add the keys from the README's
 "Google Maps setup" section to `.env` before building.
 
 ## 1. Pick a mood (about 1 minute)
@@ -23,9 +23,12 @@ history are left over. For Google results and the map, add the keys from the REA
 3. Choose **Calm** and select **Get recommendations**. Three ideas appear, each with a reason,
    labeled **Calm** and **Mood chosen manually**.
 4. Select **Save favorite** on one card. It appears under **Saved favorites**.
-5. Set **Food preference** to **Vegan options**, read the note that tags aren't allergy
+5. Select **Not this** on a different card. It disappears. Select **Show hidden ideas** to bring
+   it back, then **Pick one for me**. One card is marked **Picked for you**, and the note says
+   the choice was random. **Pick again** marks a different card.
+6. Set **Food preference** to **Vegan options**, read the note that tags aren't allergy
    guarantees, then set it back to **All food ideas**.
-6. Reload the page. **Calm** is still selected (the remembered manual mood).
+7. Reload the page. **Calm** is still selected (the remembered manual mood).
 
 ## 2. Find restaurants, including the fallback (about 1 minute)
 

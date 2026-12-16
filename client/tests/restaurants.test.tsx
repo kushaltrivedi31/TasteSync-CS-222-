@@ -339,4 +339,16 @@ describe("restaurant suggestions (demo list)", () => {
     await screen.findByRole("heading", { name: /feeling calm/i });
     expect(screen.queryByRole("region", { name: /^places for/i })).not.toBeInTheDocument();
   });
+
+  it("clears restaurant results when that food idea is hidden", async () => {
+    mockApi(async ({ cuisine, city }) => jsonResponse(restaurantResult(cuisine, city, ["Oozu"])));
+    const user = await showCalmRecommendations();
+
+    await user.click(screen.getByRole("button", { name: "Find restaurants for Ramen" }));
+    await within(panel()).findByText("Oozu");
+    await user.click(screen.getByRole("button", { name: "Hide Ramen" }));
+
+    expect(screen.queryByRole("heading", { name: "Ramen" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /^places for/i })).not.toBeInTheDocument();
+  });
 });
