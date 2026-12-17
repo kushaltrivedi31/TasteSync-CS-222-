@@ -184,6 +184,33 @@ describe("Google restaurant search", () => {
     expect(region).not.toHaveTextContent(/ratings, prices, and hours/i);
   });
 
+  it("saves a Google restaurant by place ID and links to it from saved restaurants", async () => {
+    mockApi(async (query) => json(placesResult(query, ["Ramen Place"])));
+    const user = await showCalm();
+    await user.click(screen.getByRole("button", { name: "Find restaurants for Ramen" }));
+
+    const region = await screen.findByRole("region", { name: "Places for ramen" });
+    await user.click(
+      within(region).getByRole("button", {
+        name: "Save Ramen Place as favorite restaurant",
+      }),
+    );
+
+    expect(JSON.parse(localStorage.getItem("tastesync:restaurant-favorites") ?? "null")).toEqual([
+      { source: "google", id: "Ramen Place-0" },
+    ]);
+
+    await user.click(screen.getByRole("link", { name: "View saved ideas" }));
+    const savedRestaurants = screen.getByRole("region", { name: "Saved restaurants" });
+    const savedPlaceLink = within(savedRestaurants).getByRole("link", {
+      name: /open saved place in google maps/i,
+    });
+    expect(savedPlaceLink).toHaveAttribute(
+      "href",
+      "https://www.google.com/maps/search/?api=1&query=restaurant&query_place_id=Ramen%20Place-0",
+    );
+  });
+
   it("shows Google ratings, price level, and hours when the server includes them", async () => {
     mockApi(async (query) => {
       const result = placesResult(query, ["Ramen Place", "Noodle Bar"]);

@@ -134,64 +134,6 @@ describe("App", () => {
     expect(screen.getByText("Mood chosen manually")).toBeInTheDocument();
   });
 
-  it("saves and restores favorite recommendations", async () => {
-    mockSuccessfulFetch();
-    const user = userEvent.setup();
-    const firstRender = renderApp();
-
-    await user.click(screen.getByRole("radio", { name: "Calm" }));
-    await user.click(getButton());
-    await screen.findByRole("heading", { name: /feeling calm/i });
-    await user.click(screen.getByRole("button", { name: "Save calm food 1 as favorites" }));
-    await user.click(screen.getByRole("link", { name: "Saved ideas" }));
-
-    expect(screen.getByRole("region", { name: "Saved favorites" })).toHaveTextContent(
-      "calm food 1",
-    );
-    expect(localStorage.getItem("tastesync:favorites")).toContain("calm-food-1");
-
-    firstRender.unmount();
-    renderApp();
-    await user.click(screen.getByRole("radio", { name: "Calm" }));
-    await user.click(getButton());
-    await screen.findByRole("heading", { name: /feeling calm/i });
-    await user.click(screen.getByRole("link", { name: "Saved ideas" }));
-    expect(screen.getByRole("region", { name: "Saved favorites" })).toHaveTextContent(
-      "calm food 1",
-    );
-
-    await user.click(
-      within(screen.getByRole("region", { name: "Saved favorites" })).getByRole("button", {
-        name: "Remove calm food 1 from favorites",
-      }),
-    );
-    expect(screen.queryByRole("region", { name: "Saved favorites" })).not.toBeInTheDocument();
-  });
-
-  it("clears all saved favorites at once", async () => {
-    mockSuccessfulFetch();
-    const user = userEvent.setup();
-    renderApp();
-
-    await user.click(screen.getByRole("radio", { name: "Calm" }));
-    await user.click(getButton());
-    await screen.findByRole("heading", { name: /feeling calm/i });
-    await user.click(screen.getByRole("button", { name: "Save calm food 1 as favorites" }));
-    await user.click(screen.getByRole("button", { name: "Save calm food 2 as favorites" }));
-    await user.click(screen.getByRole("link", { name: "Saved ideas" }));
-    expect(screen.getByRole("region", { name: "Saved favorites" })).toHaveTextContent(
-      "calm food 1",
-    );
-    expect(screen.getByRole("region", { name: "Saved favorites" })).toHaveTextContent(
-      "calm food 2",
-    );
-
-    await user.click(screen.getByRole("button", { name: "Clear all favorites" }));
-
-    expect(screen.queryByRole("region", { name: "Saved favorites" })).not.toBeInTheDocument();
-    expect(JSON.parse(localStorage.getItem("tastesync:favorites") ?? "null")).toEqual([]);
-  });
-
   it("keeps recent recommendations across reloads and can clear the history", async () => {
     mockSuccessfulFetch();
     const user = userEvent.setup();

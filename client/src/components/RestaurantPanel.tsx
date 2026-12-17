@@ -8,6 +8,7 @@ import {
   type RestaurantSearchState,
   type RestaurantWhere,
 } from "../useRestaurantSearch";
+import { restaurantFavoriteKey } from "../restaurantFavoritesStorage";
 import { RestaurantMap } from "./RestaurantMap";
 
 interface RestaurantPanelProps {
@@ -18,6 +19,9 @@ interface RestaurantPanelProps {
   onRetry: () => void;
   /** Re-run the search in the demo list for Champaign-Urbana. */
   onUseDemoArea: () => void;
+  favoriteRestaurantKeys: ReadonlySet<string>;
+  onToggleDemoFavorite: (restaurant: RestaurantSearchResponse["restaurants"][number]) => void;
+  onToggleGoogleFavorite: (place: Place) => void;
   ref?: Ref<HTMLElement>;
 }
 
@@ -111,7 +115,15 @@ function PlaceDetails({ place }: { place: Place }) {
   );
 }
 
-function DemoResults({ data }: { data: RestaurantSearchResponse }) {
+function DemoResults({
+  data,
+  favoriteRestaurantKeys,
+  onToggleFavorite,
+}: {
+  data: RestaurantSearchResponse;
+  favoriteRestaurantKeys: ReadonlySet<string>;
+  onToggleFavorite: (restaurant: RestaurantSearchResponse["restaurants"][number]) => void;
+}) {
   if (data.restaurants.length === 0) return null;
   return (
     <>
@@ -132,6 +144,29 @@ function DemoResults({ data }: { data: RestaurantSearchResponse }) {
                 </span>
               ))}
             </p>
+            <div className="place-actions">
+              <button
+                type="button"
+                className="button button-secondary button-small"
+                aria-pressed={favoriteRestaurantKeys.has(
+                  restaurantFavoriteKey("demo", restaurant.id),
+                )}
+                aria-label={`${
+                  favoriteRestaurantKeys.has(restaurantFavoriteKey("demo", restaurant.id))
+                    ? "Remove"
+                    : "Save"
+                } ${restaurant.name} ${
+                  favoriteRestaurantKeys.has(restaurantFavoriteKey("demo", restaurant.id))
+                    ? "from"
+                    : "as"
+                } favorite restaurant`}
+                onClick={() => onToggleFavorite(restaurant)}
+              >
+                {favoriteRestaurantKeys.has(restaurantFavoriteKey("demo", restaurant.id))
+                  ? "Remove favorite"
+                  : "Save favorite"}
+              </button>
+            </div>
           </li>
         ))}
       </ul>
@@ -143,10 +178,14 @@ function GoogleResults({
   data,
   foodName,
   origin,
+  favoriteRestaurantKeys,
+  onToggleFavorite,
 }: {
   data: PlaceSearchResponse;
   foodName: string;
   origin?: { lat: number; lng: number };
+  favoriteRestaurantKeys: ReadonlySet<string>;
+  onToggleFavorite: (place: Place) => void;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const buttonRefs = useRef(new Map<string, HTMLButtonElement>());
@@ -225,6 +264,25 @@ function GoogleResults({
                 >
                   Show on map
                 </button>
+                <button
+                  type="button"
+                  className="button button-secondary button-small"
+                  aria-pressed={favoriteRestaurantKeys.has(
+                    restaurantFavoriteKey("google", place.id),
+                  )}
+                  aria-label={`${
+                    favoriteRestaurantKeys.has(restaurantFavoriteKey("google", place.id))
+                      ? "Remove"
+                      : "Save"
+                  } ${place.name} ${favoriteRestaurantKeys.has(
+                    restaurantFavoriteKey("google", place.id),
+                  ) ? "from" : "as"} favorite restaurant`}
+                  onClick={() => onToggleFavorite(place)}
+                >
+                  {favoriteRestaurantKeys.has(restaurantFavoriteKey("google", place.id))
+                    ? "Remove favorite"
+                    : "Save favorite"}
+                </button>
               </div>
             </li>
           );
@@ -248,6 +306,9 @@ export function RestaurantPanel({
   currentWhere,
   onRetry,
   onUseDemoArea,
+  favoriteRestaurantKeys,
+  onToggleDemoFavorite,
+  onToggleGoogleFavorite,
   ref,
 }: RestaurantPanelProps) {
   const { recommendation, where } = state.target;
@@ -310,13 +371,21 @@ export function RestaurantPanel({
         )}
       </div>
 
-      {result?.source === "demo" && <DemoResults data={result.data} />}
+      {result?.source === "demo" && (
+        <DemoResults
+          data={result.data}
+          favoriteRestaurantKeys={favoriteRestaurantKeys}
+          onToggleFavorite={onToggleDemoFavorite}
+        />
+      )}
       {result?.source === "google" && (
         <GoogleResults
           key={`${result.data.query}|${result.data.cuisine}`}
           data={result.data}
           foodName={recommendation.name}
           origin={origin}
+          favoriteRestaurantKeys={favoriteRestaurantKeys}
+          onToggleFavorite={onToggleGoogleFavorite}
         />
       )}
 
