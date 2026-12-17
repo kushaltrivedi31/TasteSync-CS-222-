@@ -21,7 +21,13 @@ import { RestaurantPanel } from "./components/RestaurantPanel";
 import { SpotifyUnavailableNotice } from "./components/SpotifyUnavailableNotice";
 import type { SuggestionConfirmation } from "./components/SuggestionResult";
 import { LocationError, getCurrentLocation } from "./geolocation";
-import { loadFavoriteRecommendations, saveFavoriteRecommendations } from "./favoritesStorage";
+import {
+  favoriteFromPlace,
+  loadFavoriteRestaurants,
+  restaurantFavoriteKey,
+  saveFavoriteRestaurants,
+  type FavoriteRestaurant,
+} from "./restaurantFavoritesStorage";
 import { loadSelectedMood, saveSelectedMood } from "./moodStorage";
 import { pickOne, shareIdeaText } from "./pickRecommendation";
 import { loadSkippedFoodIds, saveSkippedFoodIds } from "./skippedFoods";
@@ -117,7 +123,8 @@ function TasteSyncApp() {
   const [selectedMood, setSelectedMood] = useState<Mood | null>(loadSelectedMood);
   const [request, setRequest] = useState<RequestState>({ status: "idle" });
   const [showValidation, setShowValidation] = useState(false);
-  const [favorites, setFavorites] = useState<FoodRecommendation[]>(loadFavoriteRecommendations);
+  const [favoriteRestaurants, setFavoriteRestaurants] =
+    useState<FavoriteRestaurant[]>(loadFavoriteRestaurants);
   const [history, setHistory] = useState<RecommendationResponse[]>(loadRecommendationHistory);
   const [dietaryFilter, setDietaryFilter] = useState<DietaryOption | "all">("all");
   const [skippedIds, setSkippedIds] = useState<string[]>(loadSkippedFoodIds);
@@ -132,7 +139,13 @@ function TasteSyncApp() {
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
   const restaurants = useRestaurantSearch();
-  const favoriteIds = new Set(favorites.map((favorite) => favorite.id));
+  const favoriteRestaurantKeys = new Set(
+    favoriteRestaurants.map((favorite) =>
+      favorite.source === "demo"
+        ? restaurantFavoriteKey("demo", favorite.restaurant.id)
+        : restaurantFavoriteKey("google", favorite.id),
+    ),
+  );
   const matchingRecommendations =
     request.status === "success"
       ? request.result.recommendations.filter(
@@ -196,17 +209,27 @@ function TasteSyncApp() {
     }
   }
 
-  function toggleFavorite(item: FoodRecommendation) {
-    const next = favoriteIds.has(item.id)
-      ? favorites.filter((favorite) => favorite.id !== item.id)
-      : [...favorites, item];
-    setFavorites(next);
-    saveFavoriteRecommendations(next);
+  function toggleFavoriteRestaurant(restaurant: FavoriteRestaurant) {
+    const key =
+      restaurant.source === "demo"
+        ? restaurantFavoriteKey("demo", restaurant.restaurant.id)
+        : restaurantFavoriteKey("google", restaurant.id);
+    const next = favoriteRestaurantKeys.has(key)
+      ? favoriteRestaurants.filter((favorite) => {
+          const favoriteKey =
+            favorite.source === "demo"
+              ? restaurantFavoriteKey("demo", favorite.restaurant.id)
+              : restaurantFavoriteKey("google", favorite.id);
+          return favoriteKey !== key;
+        })
+      : [...favoriteRestaurants, restaurant];
+    setFavoriteRestaurants(next);
+    saveFavoriteRestaurants(next);
   }
 
-  function clearFavorites() {
-    setFavorites([]);
-    saveFavoriteRecommendations([]);
+  function clearFavoriteRestaurants() {
+    setFavoriteRestaurants([]);
+    saveFavoriteRestaurants([]);
   }
 
   function clearRecommendationHistory() {
@@ -690,9 +713,7 @@ function TasteSyncApp() {
               />
               <RecommendationList
                 items={visibleRecommendations}
-                favoriteIds={favoriteIds}
                 pickedId={pickedItem?.id}
-                onToggleFavorite={toggleFavorite}
                 onSkip={skipRecommendation}
                 onCopy={(item) => void copyIdea(item)}
                 activeId={
@@ -728,6 +749,13 @@ function TasteSyncApp() {
                     )
                   }
                   onUseDemoArea={() => switchToDemoArea(restaurantState.target.recommendation)}
+                  favoriteRestaurantKeys={favoriteRestaurantKeys}
+                  onToggleDemoFavorite={(restaurant) =>
+                    toggleFavoriteRestaurant({ source: "demo", restaurant })
+                  }
+                  onToggleGoogleFavorite={(place) =>
+                    toggleFavoriteRestaurant(favoriteFromPlace(place))
+                  }
                 />
               )}
               <div className="actions">
@@ -759,33 +787,62 @@ function TasteSyncApp() {
           >
             Saved ideas
           </h2>
-          {favorites.length > 0 ? (
-            <section className="favorites-section" aria-label="Saved favorites">
-              <div className="favorites-header">
-                <h3>Favorites</h3>
-                <button type="button" className="button-text" onClick={clearFavorites}>
-                  Clear all favorites
+          <section className="favorites-section" aria-label="Saved restaurants">
+            <div className="favorites-header">
+              <h3>Saved restaurants</h3>
+              {favoriteRestaurants.length > 0 && (
+                <button type="button" className="button-text" onClick={clearFavoriteRestaurants}>
+                  Clear saved restaurants
                 </button>
-              </div>
+              )}
+            </div>
+            {favoriteRestaurants.length > 0 ? (
               <ul className="favorites-list">
-                {favorites.map((favorite) => (
-                  <li key={favorite.id}>
-                    <span>{favorite.name}</span>
-                    <button
-                      type="button"
-                      className="button-text"
-                      aria-label={`Remove ${favorite.name} from favorites`}
-                      onClick={() => toggleFavorite(favorite)}
-                    >
-                      Remove
-                    </button>
-                  </li>
-                ))}
+                {favoriteRestaurants.map((favorite) =>
+                  favorite.source === "demo" ? (
+                    <li key={restaurantFavoriteKey("demo", favorite.restaurant.id)}>
+                      <span>
+                        <strong>{favorite.restaurant.name}</strong>
+                        <br />
+                        {favorite.restaurant.address}
+                      </span>
+                      <button
+                        type="button"
+                        className="button-text"
+                        aria-label={`Remove ${favorite.restaurant.name} from saved restaurants`}
+                        onClick={() => toggleFavoriteRestaurant(favorite)}
+                      >
+                        Remove
+                      </button>
+                    </li>
+                  ) : (
+                    <li key={restaurantFavoriteKey("google", favorite.id)}>
+                      <a
+                        href={`https://www.google.com/maps/search/?api=1&query=restaurant&query_place_id=${encodeURIComponent(
+                          favorite.id,
+                        )}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Open saved place in Google Maps
+                        <span className="visually-hidden"> (opens in a new tab)</span>
+                      </a>
+                      <button
+                        type="button"
+                        className="button-text"
+                        aria-label="Remove saved Google Maps restaurant"
+                        onClick={() => toggleFavoriteRestaurant(favorite)}
+                      >
+                        Remove
+                      </button>
+                    </li>
+                  ),
+                )}
               </ul>
-            </section>
-          ) : (
-            <p className="placeholder">You haven&apos;t saved any food ideas yet.</p>
-          )}
+            ) : (
+              <p className="placeholder">You haven&apos;t saved any restaurants yet.</p>
+            )}
+          </section>
 
           {history.length > 0 ? (
             <section className="history-section" aria-labelledby="history-title">

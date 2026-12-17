@@ -119,6 +119,7 @@ describe("restaurant suggestions (demo list)", () => {
     expect(cityInput()).toHaveValue("Champaign-Urbana");
     expect(cityInput()).toHaveAccessibleDescription(/demo list for champaign-urbana/i);
     expect(screen.getAllByRole("button", { name: /^find restaurants for/i })).toHaveLength(3);
+    expect(screen.queryByRole("button", { name: /save .* as favorites/i })).not.toBeInTheDocument();
   });
 
   it("finds restaurants for a recommendation and shows names, addresses, and sources", async () => {
@@ -144,6 +145,29 @@ describe("restaurant suggestions (demo list)", () => {
     expect(within(region).getByText(/demo data · champaign-urbana, il only/i)).toBeInTheDocument();
     expect(within(region).getByText(/not a live search/i)).toBeInTheDocument();
     expect(within(region).getByText(/2 places/i)).toBeInTheDocument();
+  });
+
+  it("saves a demo restaurant to the saved restaurants list", async () => {
+    mockApi(async ({ cuisine, city }) =>
+      jsonResponse(restaurantResult(cuisine, city, ["Oozu Ramen Bar"])),
+    );
+    const user = await showCalmRecommendations();
+
+    await user.click(screen.getByRole("button", { name: "Find restaurants for Ramen" }));
+    const region = await screen.findByRole("region", { name: "Places for ramen" });
+    await user.click(
+      within(region).getByRole("button", {
+        name: "Save Oozu Ramen Bar as favorite restaurant",
+      }),
+    );
+    expect(
+      JSON.parse(localStorage.getItem("tastesync:restaurant-favorites") ?? "null"),
+    ).toHaveLength(1);
+
+    await user.click(screen.getByRole("link", { name: "View saved ideas" }));
+    const savedRestaurants = screen.getByRole("region", { name: "Saved restaurants" });
+    expect(within(savedRestaurants).getByText("Oozu Ramen Bar")).toBeInTheDocument();
+    expect(within(savedRestaurants).getByText(/100 green st/i)).toBeInTheDocument();
   });
 
   it("shows a loading state while looking up restaurants", async () => {
