@@ -791,11 +791,7 @@ function TasteSyncApp() {
             <div className="favorites-header">
               <h3>Saved restaurants</h3>
               {favoriteRestaurants.length > 0 && (
-                <button
-                  type="button"
-                  className="button-text"
-                  onClick={clearFavoriteRestaurants}
-                >
+                <button type="button" className="button-text" onClick={clearFavoriteRestaurants}>
                   Clear saved restaurants
                 </button>
               )}

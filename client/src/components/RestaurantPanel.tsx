@@ -274,9 +274,11 @@ function GoogleResults({
                     favoriteRestaurantKeys.has(restaurantFavoriteKey("google", place.id))
                       ? "Remove"
                       : "Save"
-                  } ${place.name} ${favoriteRestaurantKeys.has(
-                    restaurantFavoriteKey("google", place.id),
-                  ) ? "from" : "as"} favorite restaurant`}
+                  } ${place.name} ${
+                    favoriteRestaurantKeys.has(restaurantFavoriteKey("google", place.id))
+                      ? "from"
+                      : "as"
+                  } favorite restaurant`}
                   onClick={() => onToggleFavorite(place)}
                 >
                   {favoriteRestaurantKeys.has(restaurantFavoriteKey("google", place.id))
